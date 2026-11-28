@@ -97,7 +97,7 @@ FALLBACK_FREE_MODELS = [
 # adds or retires without a restart. 0 disables it.
 DEFAULT_MODEL_REFRESH_INTERVAL = 3600
 DEFAULT_MAX_PROMPT_CHARS = 200_000
-DEFAULT_TOOL_PROMPT_BUDGET = 24_000
+DEFAULT_TOOL_PROMPT_BUDGET = 120_000
 DEFAULT_TOOL_RESULT_MAX_CHARS = 4_000
 # Images: chat-completions ``image_url`` parts are extracted to temp files and attached
 # via ``opencode run --file``, which forwards them to the model. 0 disables image
@@ -374,6 +374,20 @@ def _truncate_text(text: str, limit: int) -> str:
     return text[:limit - 20].rstrip() + "\n...[truncated]..."
 
 
+def _truncate_middle(text: str, limit: int) -> str:
+    """Truncate from the middle so BOTH the head and tail (e.g. currentInstruction) survive."""
+    if len(text) <= limit:
+        return text
+    if limit <= 48:
+        return text[-limit:]
+    marker = "\n...[truncated]...\n"
+    avail = limit - len(marker)
+    # Bias toward the tail (2/3 tail, 1/3 head) so the user's current request at the end is kept intact.
+    tail_len = max(1, (avail * 2) // 3)
+    head_len = max(0, avail - tail_len)
+    return text[:head_len].rstrip() + marker + text[-tail_len:].lstrip()
+
+
 def _json_safe_line(payload: dict[str, Any]) -> str:
     """Serialize a conversation turn to one JSON line, escaping `</` so XML delimiters cannot be closed."""
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -477,13 +491,17 @@ def _format_tool_lines(specs: list[dict[str, Any]], max_chars: int) -> list[str]
     return tier3
 
 
-def build_tool_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]],
-                      tool_choice: Any = "auto",
-                      budget: int = DEFAULT_TOOL_PROMPT_BUDGET,
-                      max_tool_result: int = DEFAULT_TOOL_RESULT_MAX_CHARS) -> str:
-    """Build one budget-bounded prompt with compact tool schemas and JSON-encoded history."""
+def build_tool_prompt_with_stats(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    tool_choice: Any = "auto",
+    budget: int = DEFAULT_TOOL_PROMPT_BUDGET,
+    max_tool_result: int = DEFAULT_TOOL_RESULT_MAX_CHARS,
+) -> tuple[str, dict[str, Any]]:
+    """Build one budget-bounded prompt with compact tool schemas, JSON-encoded history, and compaction stats."""
     specs = normalize_tools(tools)
     choice_mode, forced_name = parse_tool_choice(tool_choice)
+    tools_raw_chars = len(json.dumps(tools or [], ensure_ascii=False))
 
     if choice_mode == "function" and forced_name:
         choice_rule = (
@@ -514,20 +532,14 @@ def build_tool_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]
     )
     protocol_tail = "\n</tool-calling-protocol>"
 
-    # Always reserve room for system text + newest conversation turns so large tool lists
-    # never starve or drop the user's message.
-    reserved_for_context = min(budget // 2, max(4_000, budget // 3))
-    tool_list_budget = max(512, budget - reserved_for_context - len(protocol_head) - len(protocol_tail))
-    tool_lines = _format_tool_lines(specs, tool_list_budget)
-    protocol_block = protocol_head + "\n".join(tool_lines) + protocol_tail
-
     system_parts: list[str] = []
     rendered_turns: list[str] = []
+    turn_roles: list[str] = []
     for message in messages or []:
         if not isinstance(message, dict):
             continue
         role = str(message.get("role") or "user").lower()
-        if role == "system":
+        if role in ("system", "developer"):
             stext = _text_from_content(message.get("content")).strip()
             if stext:
                 system_parts.append(stext)
@@ -535,47 +547,197 @@ def build_tool_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]
         rendered = _render_tool_message(message, max_tool_result)
         if rendered:
             rendered_turns.append(rendered)
+            turn_roles.append(role)
+
+    # Identify the latest user-role turn so multi-step tool loops (user, assistant, tool, ...)
+    # never drop the user's task while filling newest tool results.
+    latest_user_idx: Optional[int] = None
+    for idx in range(len(turn_roles) - 1, -1, -1):
+        if turn_roles[idx] == "user":
+            latest_user_idx = idx
+            break
+    newest_idx: Optional[int] = (len(rendered_turns) - 1) if rendered_turns else None
+    newest_turn_len = len(rendered_turns[-1]) if rendered_turns else 0
+    latest_user_len = len(rendered_turns[latest_user_idx]) if latest_user_idx is not None else 0
 
     convo_open = "<conversation-turns>\n"
     convo_close = "\n</conversation-turns>"
     convo_overhead = len(convo_open) + len(convo_close) + 2
-    remaining = max(0, budget - len(protocol_block) - 2)
+    has_gap_possible = (
+        latest_user_idx is not None
+        and newest_idx is not None
+        and (newest_idx - latest_user_idx) > 1
+    )
+    omission_note_reserve = 64 if has_gap_possible else 0
 
-    # Guarantee space for the newest turn before sizing system text.
-    min_turn_reserve = min(len(rendered_turns[-1]) + convo_overhead, max(1_024, remaining // 2)) if rendered_turns else 0
+    if latest_user_idx is not None and newest_idx is not None and latest_user_idx != newest_idx:
+        pinned_needed = latest_user_len + 1 + newest_turn_len + omission_note_reserve + convo_overhead
+    elif newest_idx is not None:
+        pinned_needed = newest_turn_len + convo_overhead
+    else:
+        pinned_needed = 0
+
+    # Always reserve room for pinned context (latest user turn + newest turn) and system text
+    # so large tool lists never starve or drop the latest user message.
+    reserved_for_context = min(budget // 2, max(4_000, budget // 3, pinned_needed))
+    tool_list_budget = max(512, budget - reserved_for_context - len(protocol_head) - len(protocol_tail))
+    tool_lines = _format_tool_lines(specs, tool_list_budget)
+    dropped_tools = max(0, len(specs) - len(tool_lines))
+    tools_compact_chars = len("\n".join(tool_lines))
+    protocol_block = protocol_head + "\n".join(tool_lines) + protocol_tail
+
+    remaining = max(0, budget - len(protocol_block) - 2)
+    sys_joined = "\n\n".join(system_parts).replace("</", "<\\/") if system_parts else ""
+    sys_chars = len(sys_joined)
+    sys_clipped = False
     system_block = ""
-    sys_budget = remaining - min_turn_reserve - 2
-    if system_parts and sys_budget > 120:
-        sys_joined = "\n\n".join(system_parts).replace("</", "<\\/")
-        sys_wrap = "<system-instructions>\n\n</system-instructions>"
-        sys_cap = min(len(sys_joined), max(200, min(sys_budget - len(sys_wrap), remaining // 3)))
-        if sys_cap > 0:
-            sys_clipped = _truncate_text(sys_joined, sys_cap)
-            candidate_sys = f"<system-instructions>\n{sys_clipped}\n</system-instructions>"
-            if len(candidate_sys) + 2 <= remaining - min_turn_reserve:
-                system_block = candidate_sys
-                remaining -= len(system_block) + 2
+
+    # Guarantee space for the pinned turns (latest user + newest turn) before sizing system text.
+    min_turn_reserve = min(pinned_needed, remaining) if rendered_turns else 0
+    total_turns_chars = (
+        sum(len(t) for t in rendered_turns)
+        + max(0, len(rendered_turns) - 1)
+        + (convo_overhead if rendered_turns else 0)
+    )
+
+    if sys_joined:
+        sys_wrap_len = len("<system-instructions>\n\n</system-instructions>")
+        full_sys_need = sys_chars + sys_wrap_len + 2
+        if full_sys_need + total_turns_chars <= remaining:
+            # Everything fits without any compaction.
+            system_block = f"<system-instructions>\n{sys_joined}\n</system-instructions>"
+            remaining -= len(system_block) + 2
+        else:
+            # Keep the pinned turn(s) intact first, then give system text whatever fits in the remainder.
+            sys_budget = remaining - min_turn_reserve - 2
+            if sys_budget > sys_wrap_len + 64:
+                sys_cap = min(sys_chars, sys_budget - sys_wrap_len)
+                clipped = _truncate_text(sys_joined, sys_cap)
+                sys_clipped = len(clipped) < sys_chars
+                candidate_sys = f"<system-instructions>\n{clipped}\n</system-instructions>"
+                if len(candidate_sys) + 2 <= remaining - min_turn_reserve:
+                    system_block = candidate_sys
+                    remaining -= len(system_block) + 2
+                else:
+                    sys_clipped = True
+            else:
+                sys_clipped = True
 
     turn_budget = max(0, remaining - len(convo_open) - len(convo_close))
-    kept_rev: list[str] = []
-    for turn in reversed(rendered_turns):
-        sep = 1 if kept_rev else 0
-        if len(turn) + sep <= turn_budget:
-            kept_rev.append(turn)
+    kept_map: dict[int, str] = {}
+    suffix_turns_total = (
+        sum(len(rendered_turns[i]) for i in range(latest_user_idx, newest_idx + 1))
+        + (newest_idx - latest_user_idx)
+        if has_gap_possible and latest_user_idx is not None and newest_idx is not None
+        else 0
+    )
+    effective_note_reserve = (
+        omission_note_reserve
+        if (has_gap_possible and suffix_turns_total > turn_budget and turn_budget > omission_note_reserve + 130)
+        else 0
+    )
+
+    # 1. Pin the latest user-role turn first so long tool loops never drop the task.
+    if latest_user_idx is not None and turn_budget > 0:
+        user_turn = rendered_turns[latest_user_idx]
+        if latest_user_idx != newest_idx and newest_idx is not None:
+            # Leave room for the newest turn (e.g. latest tool result) and any omission note if they exceed budget.
+            newest_turn = rendered_turns[newest_idx]
+            if len(user_turn) + 1 + len(newest_turn) + effective_note_reserve <= turn_budget:
+                kept_map[latest_user_idx] = user_turn
+                turn_budget -= len(user_turn)
+            else:
+                avail_pair = max(0, turn_budget - effective_note_reserve - 1)
+                user_cap = min(len(user_turn), max(avail_pair // 2, avail_pair - len(newest_turn)))
+                kept_user = _truncate_middle(user_turn, user_cap)
+                kept_map[latest_user_idx] = kept_user
+                turn_budget = max(0, turn_budget - len(kept_user))
+        else:
+            if len(user_turn) <= turn_budget:
+                kept_map[latest_user_idx] = user_turn
+                turn_budget -= len(user_turn)
+            elif turn_budget > 64:
+                kept_map[latest_user_idx] = _truncate_middle(user_turn, turn_budget)
+                turn_budget = 0
+
+    # 2. Fill remaining turns newest-first (oldest dropped first), keeping chronological order.
+    for idx in range(len(rendered_turns) - 1, -1, -1):
+        if idx in kept_map:
+            continue
+        turn = rendered_turns[idx]
+        sep = 1 if kept_map else 0
+        extra_reserve = effective_note_reserve if idx == newest_idx else 0
+        if len(turn) + sep + extra_reserve <= turn_budget:
+            kept_map[idx] = turn
             turn_budget -= len(turn) + sep
         else:
-            if not kept_rev and turn_budget > 64:
-                kept_rev.append(_truncate_text(turn, turn_budget))
-                turn_budget = 0
+            if idx == newest_idx and turn_budget - sep - extra_reserve > 64:
+                kept_newest = _truncate_middle(turn, turn_budget - sep - extra_reserve)
+                kept_map[idx] = kept_newest
+                turn_budget = max(0, turn_budget - len(kept_newest) - sep)
             break
-    kept_turns = list(reversed(kept_rev))
+
+    sorted_idxs = sorted(kept_map)
+    # If turns between the pinned user request and the newest kept turns were dropped,
+    # ensure room for an in-place JSON-safe omission note without exceeding budget.
+    if len(sorted_idxs) >= 2:
+        for pos_i in range(1, len(sorted_idxs)):
+            gap = sorted_idxs[pos_i] - sorted_idxs[pos_i - 1] - 1
+            if gap > 0:
+                note_line = _json_safe_line({"role": "note", "content": f"[{gap} earlier turns omitted]"})
+                while len(note_line) + 1 > turn_budget and len(sorted_idxs) > 2:
+                    drop_idx = sorted_idxs[pos_i]
+                    if drop_idx in (latest_user_idx, newest_idx):
+                        break
+                    turn_budget += len(kept_map.pop(drop_idx)) + 1
+                    sorted_idxs = sorted(kept_map)
+                    gap = sorted_idxs[pos_i] - sorted_idxs[pos_i - 1] - 1
+                    note_line = _json_safe_line({"role": "note", "content": f"[{gap} earlier turns omitted]"})
+                break
+
+    kept_turns: list[str] = []
+    for pos_i, orig_idx in enumerate(sorted_idxs):
+        if pos_i > 0:
+            gap = orig_idx - sorted_idxs[pos_i - 1] - 1
+            if gap > 0:
+                note_line = _json_safe_line({"role": "note", "content": f"[{gap} earlier turns omitted]"})
+                if len(note_line) + 1 <= turn_budget:
+                    kept_turns.append(note_line)
+                    turn_budget -= len(note_line) + 1
+        kept_turns.append(kept_map[orig_idx])
+    dropped_turns = len(rendered_turns) - len(sorted_idxs)
 
     blocks = [protocol_block]
     if system_block:
         blocks.append(system_block)
     if kept_turns:
         blocks.append(convo_open + "\n".join(kept_turns) + convo_close)
-    return "\n\n".join(blocks).strip()
+    prompt = "\n\n".join(blocks).strip()
+    stats = {
+        "dropped_turns": dropped_turns,
+        "dropped_tools": dropped_tools,
+        "sys_clipped": sys_clipped,
+        "sys_chars": sys_chars,
+        "tools_raw_chars": tools_raw_chars,
+        "tools_compact_chars": tools_compact_chars,
+        "turns_total": len(rendered_turns),
+        "turns_kept": len(sorted_idxs),
+        "msgs_total": len(messages or []),
+        "last_roles": turn_roles[-3:],
+        "last_turn_chars": newest_turn_len,
+    }
+    return prompt, stats
+
+
+def build_tool_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                      tool_choice: Any = "auto",
+                      budget: int = DEFAULT_TOOL_PROMPT_BUDGET,
+                      max_tool_result: int = DEFAULT_TOOL_RESULT_MAX_CHARS) -> str:
+    """Build one budget-bounded prompt with compact tool schemas and JSON-encoded history."""
+    prompt, _ = build_tool_prompt_with_stats(
+        messages, tools, tool_choice=tool_choice, budget=budget, max_tool_result=max_tool_result
+    )
+    return prompt
 
 
 MAX_JSON_SCAN_CHARS = 200_000
@@ -1201,6 +1363,8 @@ class BridgeConfig:
         self.pure = args.pure
         self.delete_sessions = args.delete_sessions
         self.max_prompt_chars = args.max_prompt_chars
+        self.tool_prompt_budget = max(4_000, min(args.tool_prompt_budget, self.max_prompt_chars))
+        self.log_request_shape = args.log_request_shape
         self.max_images = args.max_images
         self.max_image_bytes = args.max_image_bytes
         self.timeout_seconds = args.timeout
@@ -1415,7 +1579,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 "agent": self.cfg.agent or "(opencode default)", "variant": self.cfg.variant or "(default)",
                 "auto_approve": self.cfg.auto_approve, "show_tools": self.cfg.show_tools,
                 "show_reasoning": self.cfg.show_reasoning, "delete_sessions": self.cfg.delete_sessions,
-                "max_prompt_chars": self.cfg.max_prompt_chars, "timeout_s": self.cfg.timeout_seconds,
+                "max_prompt_chars": self.cfg.max_prompt_chars,
+                "tool_prompt_budget": self.cfg.tool_prompt_budget,
+                "timeout_s": self.cfg.timeout_seconds,
                 "max_images": self.cfg.max_images,
                 "max_image_bytes": self.cfg.max_image_bytes,
                 "max_concurrency": self.server.max_concurrency,  # type: ignore[attr-defined]
@@ -1467,8 +1633,22 @@ class BridgeHandler(BaseHTTPRequestHandler):
         choice_mode, _ = parse_tool_choice(tool_choice)
         use_tools = isinstance(raw_tools, list) and len(raw_tools) > 0 and choice_mode != "none"
 
+        tool_stats: Optional[dict[str, Any]] = None
         if use_tools:
-            prompt = build_tool_prompt(messages, raw_tools, tool_choice)
+            prompt, tool_stats = build_tool_prompt_with_stats(
+                messages, raw_tools, tool_choice, budget=self.cfg.tool_prompt_budget
+            )
+            if self.cfg.log_request_shape:
+                print(
+                    f"[opencode-bridge] shape msgs={tool_stats['msgs_total']} "
+                    f"last_roles={tool_stats['last_roles']} sys_chars={tool_stats['sys_chars']} "
+                    f"tools={len(raw_tools)} tools_raw_chars={tool_stats['tools_raw_chars']} "
+                    f"tools_compact_chars={tool_stats['tools_compact_chars']} "
+                    f"turns={tool_stats['turns_kept']}/{tool_stats['turns_total']} "
+                    f"last_turn_chars={tool_stats['last_turn_chars']} "
+                    f"budget={self.cfg.tool_prompt_budget}",
+                    flush=True,
+                )
         else:
             prompt = build_prompt(messages)
         if not prompt:
@@ -1496,7 +1676,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             if use_tools:
                 self._handle_tools_request(model, prompt, raw_tools, tool_choice,
                                            stream=(request.get("stream") is True),
-                                           image_files=image_files)
+                                           image_files=image_files,
+                                           tool_stats=tool_stats)
             elif request.get("stream") is True:
                 self._handle_stream(model, prompt, image_files)
             else:
@@ -1506,15 +1687,27 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
     def _handle_tools_request(self, model: str, prompt: str, tools: list[dict[str, Any]],
                               tool_choice: Any, stream: bool,
-                              image_files: Optional[list[str]] = None) -> None:
+                              image_files: Optional[list[str]] = None,
+                              tool_stats: Optional[dict[str, Any]] = None) -> None:
         started = time.time()
         tools_count = len(tools)
+        compact_note = ""
+        if tool_stats and (
+            tool_stats.get("dropped_turns", 0) > 0
+            or tool_stats.get("sys_clipped")
+            or tool_stats.get("dropped_tools", 0) > 0
+        ):
+            compact_note = (
+                f" dropped_turns={tool_stats['dropped_turns']}"
+                f" sys_clipped={'yes' if tool_stats['sys_clipped'] else 'no'}"
+                f" dropped_tools={tool_stats.get('dropped_tools', 0)}"
+            )
         try:
             res = run_blocking(self.cfg, model, prompt, image_files)
         except OpenCodeError as exc:
             self.server.metrics.record(error=True)  # type: ignore[attr-defined]
             status, payload = _error_payload(exc)
-            print(f"[opencode-bridge] model={model} tools={tools_count} chars={len(prompt)} "
+            print(f"[opencode-bridge] model={model} tools={tools_count} chars={len(prompt)}{compact_note} "
                   f"result=error status={status} latency_ms={int((time.time()-started)*1000)}", flush=True)
             self._send_json(status, payload)
             return
@@ -1554,7 +1747,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         usage = _usage_with_estimate(total_tokens, len(prompt), out_chars)
         self.server.metrics.record(cost=total_cost, out_tokens=usage["completion_tokens"])  # type: ignore[attr-defined]
         print(f"[opencode-bridge] {'stream ' if stream else ''}model={model} tools={tools_count} "
-              f"chars={len(prompt)} result={kind} out_tokens={usage['completion_tokens']} "
+              f"chars={len(prompt)}{compact_note} result={kind} out_tokens={usage['completion_tokens']} "
               f"latency_ms={int((time.time()-started)*1000)}", flush=True)
 
         completion_id = f"chatcmpl-{uuid.uuid4().hex}"
@@ -1791,6 +1984,31 @@ def _detect_opencode_version(opencode_bin: str) -> str:
         return "unknown"
 
 
+def _env_int(name: str, default: int) -> int:
+    """Parse an integer env var, falling back to ``default`` with a warning on empty/invalid values."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        print(f"[opencode-bridge] warning: invalid {name}={raw!r}; using default {default}", flush=True)
+        return default
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    """Parse a boolean env var; '', '0', 'false', 'no', 'off' (case-insensitive) are False."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    val = raw.strip().lower()
+    if val in ("", "0", "false", "no", "off"):
+        return False
+    if val in ("1", "true", "yes", "on"):
+        return True
+    return default
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="OpenAI-compatible bridge to the OpenCode CLI (free models by default).")
@@ -1837,7 +2055,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="delete each run's persisted opencode session afterwards (default)")
     p.add_argument("--keep-sessions", dest="delete_sessions", action="store_false")
     p.add_argument("--max-prompt-chars", type=int,
-                   default=int(os.getenv("OPENCODE_BRIDGE_MAX_PROMPT_CHARS", str(DEFAULT_MAX_PROMPT_CHARS))))
+                   default=_env_int("OPENCODE_BRIDGE_MAX_PROMPT_CHARS", DEFAULT_MAX_PROMPT_CHARS))
+    p.add_argument("--tool-prompt-budget", type=int,
+                   default=_env_int("OPENCODE_BRIDGE_TOOL_PROMPT_BUDGET", DEFAULT_TOOL_PROMPT_BUDGET),
+                   help="char budget for tool-calling prompts (default 120000; clamped to --max-prompt-chars)")
+    p.add_argument("--log-request-shape", dest="log_request_shape", action="store_true",
+                   default=_env_bool("OPENCODE_BRIDGE_LOG_REQUEST_SHAPE", False),
+                   help="log request sizes and roles (never content or secrets) on tool-calling requests")
     p.add_argument("--max-images", type=int,
                    default=int(os.getenv("OPENCODE_BRIDGE_MAX_IMAGES", str(DEFAULT_MAX_IMAGES))),
                    help="max image_url attachments accepted per request (0 disables image support)")

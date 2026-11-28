@@ -63,6 +63,8 @@ services:
     # No `ports:` on purpose: reachable only from the Compose network.
     environment:
       OPENCODE_BRIDGE_API_KEY: ${OPENCODE_BRIDGE_API_KEY:?add OPENCODE_BRIDGE_API_KEY to .env}
+      OPENCODE_BRIDGE_TOOL_PROMPT_BUDGET: ${OPENCODE_BRIDGE_TOOL_PROMPT_BUDGET:-120000}
+      OPENCODE_BRIDGE_LOG_REQUEST_SHAPE: ${OPENCODE_BRIDGE_LOG_REQUEST_SHAPE:-0}
     # Writable, throwaway HOME and workspace on a read-only rootfs: every start is a fresh
     # OpenCode client identity and an empty workspace.
     tmpfs:
