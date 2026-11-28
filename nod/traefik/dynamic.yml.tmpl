@@ -1,0 +1,32 @@
+# Traefik v3 dynamic configuration — routes for the nod stack.
+# Loaded by the file provider; the static configuration (entrypoints, redirect) lives in
+# compose.override.yaml. TLS uses Traefik's built-in default self-signed certificate; Cloudflare
+# proxy (SSL mode Full) terminates public HTTPS with its valid edge certificate.
+http:
+  routers:
+    nod:
+      rule: Host(`__NOD_HOST__`)
+      entryPoints: [websecure]
+      service: nod
+      middlewares: [security-headers]
+      tls: {}
+
+  services:
+    nod:
+      loadBalancer:
+        # nod's own container port; the service has no published host port any more.
+        servers:
+          - url: http://server:4310
+
+  middlewares:
+    security-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        browserXssFilter: true
+        customRequestHeaders:
+          X-Forwarded-Proto: https

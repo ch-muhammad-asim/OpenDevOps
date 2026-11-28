@@ -1,0 +1,229 @@
+<mxfile host="drawio" version="32.7.4">
+  <diagram id="nod-arch" name="nod architecture">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="1260" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b&gt;nod self-hosted stack&lt;/b&gt;&lt;br&gt;request path, Compose networks and isolation" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=20;" vertex="1" parent="1">
+          <mxGeometry x="380" y="40" width="420" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="user" value="&lt;b&gt;User browser&lt;/b&gt;&lt;br&gt;https://nod.&amp;lt;your-domain&amp;gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="90" y="30" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudflare" value="&lt;b&gt;Cloudflare proxy&lt;/b&gt;&lt;br&gt;orange-cloud DNS, edge certificate&lt;br&gt;SSL/TLS mode: Full" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="90" y="160" width="230" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="host" value="&lt;b&gt;Ubuntu server&lt;/b&gt; (e.g. AWS EC2) · Docker Engine, Compose project nod-server" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=200;spacingTop=4;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="30" y="310" width="1170" height="900" as="geometry" />
+        </mxCell>
+
+        <mxCell id="firewall" value="&lt;b&gt;Host firewall&lt;/b&gt;: ufw + iptables DOCKER-USER → NOD-EDGE&lt;br&gt;80/443 accepted from Cloudflare IP ranges only (everything else dropped) · ufw: SSH 22/tcp&lt;br&gt;containers → IMDS 169.254.169.254 rejected (no cloud credential theft)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;fontSize=13;align=left;spacingLeft=280;" vertex="1" parent="1">
+          <mxGeometry x="60" y="350" width="1110" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="net-outbound" value="&lt;b&gt;outbound&lt;/b&gt; network (internet egress)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;verticalAlign=top;align=left;spacingLeft=170;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="500" width="1110" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="net-backend" value="&lt;b&gt;backend&lt;/b&gt; network&lt;br&gt;internal: no egress" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="760" width="250" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="net-control" value="&lt;b&gt;control&lt;/b&gt; network&lt;br&gt;internal: no egress" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="330" y="760" width="250" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="net-browser" value="&lt;b&gt;browser&lt;/b&gt; network&lt;br&gt;isolated, internet egress" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;verticalAlign=top;align=left;spacingLeft=8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="600" y="760" width="250" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="net-workspace" value="&lt;b&gt;workspace&lt;/b&gt; network&lt;br&gt;egress through sandbox firewall" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;verticalAlign=top;align=left;spacingLeft=8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="870" y="760" width="300" height="300" as="geometry" />
+        </mxCell>
+
+        <mxCell id="traefik" value="&lt;b&gt;Traefik v3&lt;/b&gt;&lt;br&gt;only public entrypoint&lt;br&gt;:80 → redirect → :443&lt;br&gt;self-signed origin cert&lt;br&gt;HSTS + security headers" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="90" y="540" width="230" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="server" value="&lt;b&gt;nod server&lt;/b&gt;&lt;br&gt;:4310, no host port&lt;br&gt;joins outbound, backend&lt;br&gt;and control networks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="470" y="540" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="bridge" value="&lt;b&gt;opencode-bridge&lt;/b&gt;&lt;br&gt;OpenAI-compatible /v1 on :18387&lt;br&gt;tool-calling emulation&lt;br&gt;internal only, no host port" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="890" y="540" width="250" height="120" as="geometry" />
+        </mxCell>
+
+        <mxCell id="postgres" value="&lt;b&gt;postgres&lt;/b&gt;&lt;br&gt;PostgreSQL 17, :5432" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="85" y="830" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime" value="&lt;b&gt;runtime&lt;/b&gt;&lt;br&gt;docker-proxy, :2375&lt;br&gt;only path to Docker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="355" y="830" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="&lt;b&gt;browser container&lt;/b&gt;&lt;br&gt;web browsing, live&lt;br&gt;takeover for logins" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="625" y="830" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wsnet" value="&lt;b&gt;workspace-network&lt;/b&gt;&lt;br&gt;firewall: blocks private&lt;br&gt;and metadata addresses" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="895" y="820" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="workspace" value="&lt;b&gt;workspace sandbox&lt;/b&gt;&lt;br&gt;unprivileged, no docker.sock" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="895" y="960" width="250" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="engine" value="&lt;b&gt;Docker Engine&lt;/b&gt; (host) · /var/run/docker.sock" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1110" width="520" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="opencode" value="&lt;b&gt;OpenCode free model API&lt;/b&gt;&lt;br&gt;opencode.ai (internet)&lt;br&gt;DeepSeek V4.1 Flash Free" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="530" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="internet" value="&lt;b&gt;Internet&lt;/b&gt;&lt;br&gt;public websites" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="790" width="220" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e-user-cf" value="&lt;b&gt;1&lt;/b&gt; · HTTPS 443&lt;br&gt;(Cloudflare edge cert)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;" edge="1" parent="1" source="user" target="cloudflare">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-cf-fw" value="&lt;b&gt;2&lt;/b&gt; · HTTPS 443 (SSL Full)&lt;br&gt;HTTP 80 → redirected" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;entryX=0.131;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudflare" target="firewall">
+          <mxGeometry x="-0.36" relative="1" as="geometry">
+            <mxPoint x="-85" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-fw-traefik" value="&lt;b&gt;3&lt;/b&gt; · TCP 80/443&lt;br&gt;Cloudflare IPs only" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;exitX=0.131;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="firewall" target="traefik">
+          <mxGeometry x="-0.36" relative="1" as="geometry">
+            <mxPoint x="-70" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-traefik-server" value="&lt;b&gt;4&lt;/b&gt; · HTTP :4310&lt;br&gt;(Docker network)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#1F6FEB;flowAnimation=1;" edge="1" parent="1" source="traefik" target="server">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-server-bridge" value="&lt;b&gt;5&lt;/b&gt; · HTTP :18387&lt;br&gt;/v1/chat/completions&lt;br&gt;(Bearer key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#1F6FEB;flowAnimation=1;" edge="1" parent="1" source="server" target="bridge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-bridge-opencode" value="&lt;b&gt;6&lt;/b&gt; · HTTPS 443&lt;br&gt;free models only" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;" edge="1" parent="1" source="bridge" target="opencode">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-server-postgres" value="TCP 5432 (SQL)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#1F6FEB;flowAnimation=1;startArrow=block;exitX=0.06;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="server" target="postgres">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="485" y="730" />
+              <mxPoint x="185" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-server-runtime" value="Docker API&lt;br&gt;TCP 2375" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#1F6FEB;flowAnimation=1;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.95;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="server" target="runtime">
+          <mxGeometry x="-0.18" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-runtime-engine" value="unix socket&lt;br&gt;docker.sock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#8E44AD;flowAnimation=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.231;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="runtime" target="engine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-engine-browser" value="docker exec&lt;br&gt;(browser control)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#8E44AD;flowAnimation=1;exitX=0.76;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="engine" target="browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-engine-workspace" value="docker exec&lt;br&gt;(tool commands)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#8E44AD;flowAnimation=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="engine" target="workspace">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-workspace-wsnet" value="shared network&lt;br&gt;namespace" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#777777;" edge="1" parent="1" source="workspace" target="wsnet">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wsnet-internet" value="HTTP/HTTPS egress&lt;br&gt;(filtered)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" parent="1" source="wsnet" target="internet">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="direct" value="&lt;b&gt;Direct client&lt;/b&gt;&lt;br&gt;hits the origin IP, bypassing Cloudflare" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#D32F2F;dashed=1;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="900" y="170" width="260" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="imds" value="&lt;b&gt;Cloud instance metadata&lt;/b&gt;&lt;br&gt;IMDS 169.254.169.254" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#D32F2F;dashed=1;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="355" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e-direct-fw" value="✕ direct origin access&lt;br&gt;dropped (80/443)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#D32F2F;fontColor=#D32F2F;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.887;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="direct" target="firewall">
+          <mxGeometry x="-0.36" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-containers-imds" value="✕ containers → IMDS&lt;br&gt;rejected by DOCKER-USER" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#D32F2F;fontColor=#D32F2F;exitX=1;exitY=0.05;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="net-outbound" target="imds">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1255" y="510" />
+              <mxPoint x="1255" y="390" />
+            </Array>
+            <mxPoint x="81" y="30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e-browser-internet" value="HTTP/HTTPS egress&lt;br&gt;(public addresses only)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;exitX=0.95;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="browser" target="internet">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="815" y="730" />
+              <mxPoint x="1460" y="730" />
+            </Array>
+            <mxPoint x="-80" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" value="&lt;b&gt;Legend&lt;/b&gt; (numbers 1–6 = request order)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=10;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1280" y="950" width="320" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="" style="rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#E07B00;flowAnimation=1;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="1295" y="1000" as="sourcePoint" />
+            <mxPoint x="1345" y="1000" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg0t" value="public HTTPS (animated flow)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="990" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="" style="rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#1F6FEB;flowAnimation=1;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="1295" y="1030" as="sourcePoint" />
+            <mxPoint x="1345" y="1030" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg1t" value="internal traffic on Compose networks" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1020" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="" style="rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#8E44AD;flowAnimation=1;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="1295" y="1060" as="sourcePoint" />
+            <mxPoint x="1345" y="1060" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg2t" value="Docker control path (docker exec)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1050" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="" style="rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;labelBackgroundColor=default;strokeColor=#D32F2F;fontColor=#D32F2F;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="1295" y="1090" as="sourcePoint" />
+            <mxPoint x="1345" y="1090" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg3t" value="✕ blocked path (not animated)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1080" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="" style="rounded=1;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="1110" width="50" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4t" value="Compose network with egress" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1110" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5" value="" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="1140" width="50" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5t" value="internal network (no internet)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1140" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg6" value="" style="rounded=1;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="1170" width="50" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg6t" value="sandbox network (browser / workspace)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1170" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg7" value="" style="rounded=1;html=1;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="1200" width="50" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg7t" value="firewall / security boundary" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1355" y="1200" width="240" height="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
