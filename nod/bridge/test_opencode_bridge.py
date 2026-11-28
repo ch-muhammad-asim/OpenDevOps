@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+import io
 import json
+import os
 import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -202,6 +205,183 @@ class ToolPromptAndParsingTests(unittest.TestCase):
         self.assertEqual(prompt.count("</tool-calling-protocol>"), 1)
         self.assertNotIn("\nUSER: pwn", prompt)
         self.assertIn("<\\/tool-calling-protocol>", prompt)
+
+    def test_large_nod_like_request_default_and_compacted_budget(self) -> None:
+        eighteen_tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": f"nod_tool_{i:02d}" if i != 3 else "bash",
+                    "description": f"Tool {i} description " + ("T" * 120),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "command": {"type": "string", "description": "Shell command"},
+                            "timeout": {"type": "integer", "description": "Optional timeout"},
+                            "cwd": {"type": "string", "description": "Optional directory"},
+                        },
+                        "required": ["command"],
+                    },
+                },
+            }
+            for i in range(18)
+        ]
+        big_system = "NOD_SYSTEM_RULES_HEADER\n" + ("R" * 28_000) + "\nEND_OF_SYSTEM_RULES"
+        messages = [{"role": "system", "content": big_system}]
+        for i in range(30):
+            messages.append({"role": "user", "content": f"OLD_USER_{i:02d} " + ("U" * 400)})
+            messages.append({"role": "assistant", "content": f"OLD_ASST_{i:02d} " + ("A" * 400)})
+        nod_user_payload = (
+            "Request data (JSON):\n"
+            + json.dumps({
+                "recentConversation": [{"role": "user", "text": "hist " + ("H" * 6_000)}],
+                "currentInstruction": "Run exactly: echo nodexec9999 && uname -sr",
+            })
+        )
+        messages.append({"role": "user", "content": nod_user_payload})
+
+        # Default 120_000 budget fits 18 tools, full 28k system, and all turns with zero compaction.
+        prompt_full, stats_full = bridge.build_tool_prompt_with_stats(messages, eighteen_tools)
+        self.assertLessEqual(len(prompt_full), bridge.DEFAULT_TOOL_PROMPT_BUDGET)
+        self.assertEqual(stats_full["dropped_turns"], 0)
+        self.assertFalse(stats_full["sys_clipped"])
+        self.assertIn("NOD_SYSTEM_RULES_HEADER", prompt_full)
+        self.assertIn("echo nodexec9999 && uname -sr", prompt_full)
+        for i in range(18):
+            tname = "bash" if i == 3 else f"nod_tool_{i:02d}"
+            self.assertIn(tname, prompt_full)
+
+        # Tight 24_000 budget drops older turns first, clips system, yet preserves all 18 tool names
+        # AND keeps currentInstruction at the tail of the latest user message intact.
+        prompt_tight, stats_tight = bridge.build_tool_prompt_with_stats(
+            messages, eighteen_tools, budget=24_000
+        )
+        self.assertLessEqual(len(prompt_tight), 24_000)
+        self.assertGreater(stats_tight["dropped_turns"], 0)
+        self.assertTrue(stats_tight["sys_clipped"])
+        self.assertIn("echo nodexec9999 && uname -sr", prompt_tight)
+        self.assertNotIn("OLD_USER_00", prompt_tight)
+        for i in range(18):
+            tname = "bash" if i == 3 else f"nod_tool_{i:02d}"
+            self.assertIn(tname, prompt_tight)
+
+    def test_long_tool_loop_pins_latest_user_turn_with_real_nod_sizes(self) -> None:
+        # Match real nod wire sizes: 18 tools (~28k raw), 17.8k system prompt, 9k user request
+        # with currentInstruction at the tail, followed by 25 and 40 assistant+tool steps (6k results).
+        eighteen_tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": f"nod_tool_{i:02d}" if i != 3 else "bash",
+                    "description": f"Tool {i} detailed description " + ("D" * 240),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            f"param_{j}": {"type": "string", "description": "Verbose schema doc " + ("P" * 160)}
+                            for j in range(6)
+                        },
+                        "required": ["param_0"],
+                    },
+                },
+            }
+            for i in range(18)
+        ]
+        self.assertGreaterEqual(len(json.dumps(eighteen_tools)), 25_000)
+        sys_text = "NOD_SYS_HEAD\n" + ("S" * 17_800) + "\nNOD_SYS_TAIL"
+        nod_user_req = (
+            "Request data (JSON):\n"
+            + json.dumps({
+                "recentConversation": [{"role": "user", "text": "H" * 8_700}],
+                "currentInstruction": "PINNED_USER_TASK_echo_nodexec_42",
+            })
+        )
+        self.assertGreaterEqual(len(nod_user_req), 8_800)
+
+        for steps in (25, 40):
+            messages: list[dict[str, Any]] = [
+                {"role": "system", "content": sys_text},
+                {"role": "user", "content": nod_user_req},
+            ]
+            for s in range(steps):
+                call_id = f"call_{s:03d}"
+                messages.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [{
+                        "id": call_id,
+                        "type": "function",
+                        "function": {"name": "bash", "arguments": json.dumps({"param_0": f"step-{s}"})},
+                    }],
+                })
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call_id,
+                    "name": "bash",
+                    "content": f"STEP_{s:03d}_OUTPUT " + ("O" * 6_000),
+                })
+
+            prompt, stats = bridge.build_tool_prompt_with_stats(messages, eighteen_tools, budget=120_000)
+            self.assertLessEqual(len(prompt), 120_000)
+            self.assertGreater(stats["dropped_turns"], 0)
+            self.assertEqual(stats["last_roles"], ["tool", "assistant", "tool"])
+            # Pinned user turn MUST survive intact even after 25 or 40 tool steps!
+            self.assertIn("PINNED_USER_TASK_echo_nodexec_42", prompt)
+            # Newest tool result MUST survive too!
+            self.assertIn(f"STEP_{steps - 1:03d}_OUTPUT", prompt)
+            # Chronological order: pinned user turn -> omission note -> newest tool result.
+            expected_note = json.dumps(
+                {"role": "note", "content": f"[{stats['dropped_turns']} earlier turns omitted]"},
+                separators=(",", ":"),
+            )
+            self.assertIn(expected_note, prompt)
+            self.assertLess(
+                prompt.index("PINNED_USER_TASK_echo_nodexec_42"),
+                prompt.index(expected_note),
+            )
+            self.assertLess(
+                prompt.index(expected_note),
+                prompt.index(f"STEP_{steps - 1:03d}_OUTPUT"),
+            )
+
+    def test_newest_turn_reserve_uses_full_remaining_before_middle_truncating(self) -> None:
+        # 80k system + 60k newest user message at 120k budget: system clips so the 60k user turn stays WHOLE.
+        messages = [
+            {"role": "system", "content": "S" * 80_000},
+            {"role": "user", "content": "USER_START_" + ("M" * 59_000) + "_USER_END"},
+        ]
+        prompt, stats = bridge.build_tool_prompt_with_stats(messages, SAMPLE_TOOLS, budget=120_000)
+        self.assertLessEqual(len(prompt), 120_000)
+        self.assertTrue(stats["sys_clipped"])
+        self.assertIn("USER_START_" + ("M" * 59_000) + "_USER_END", prompt)
+
+    def test_tool_prompt_budget_env_and_max_prompt_consistency(self) -> None:
+        with mock.patch.dict(os.environ, {"OPENCODE_BRIDGE_TOOL_PROMPT_BUDGET": "96000"}):
+            args = bridge.build_parser().parse_args([])
+            cfg = bridge.BridgeConfig(args)
+            self.assertEqual(cfg.tool_prompt_budget, 96_000)
+
+        # Bad or empty env values fall back to default with a warning (never crash startup).
+        for bad in ("", "abc", "1e5"):
+            buf = io.StringIO()
+            with mock.patch.dict(os.environ, {"OPENCODE_BRIDGE_TOOL_PROMPT_BUDGET": bad}):
+                with redirect_stdout(buf):
+                    args_bad = bridge.build_parser().parse_args([])
+            self.assertEqual(args_bad.tool_prompt_budget, bridge.DEFAULT_TOOL_PROMPT_BUDGET)
+            if bad:
+                self.assertIn("warning", buf.getvalue().lower())
+
+        # Shape log env parsing: '', '0', 'false', 'no', 'off' (case-insensitive) are False.
+        for off_val in ("", "0", "false", "FALSE", "No", "OFF", " off "):
+            with mock.patch.dict(os.environ, {"OPENCODE_BRIDGE_LOG_REQUEST_SHAPE": off_val}):
+                self.assertFalse(bridge.build_parser().parse_args([]).log_request_shape, msg=off_val)
+        for on_val in ("1", "true", "TRUE", "yes", "ON"):
+            with mock.patch.dict(os.environ, {"OPENCODE_BRIDGE_LOG_REQUEST_SHAPE": on_val}):
+                self.assertTrue(bridge.build_parser().parse_args([]).log_request_shape, msg=on_val)
+
+        # Clamped to max_prompt_chars when budget exceeds it.
+        args2 = bridge.build_parser().parse_args(["--max-prompt-chars", "50000", "--tool-prompt-budget", "120000"])
+        cfg2 = bridge.BridgeConfig(args2)
+        self.assertEqual(cfg2.tool_prompt_budget, 50_000)
 
     def test_prompt_budget_truncation_keeps_newest_messages(self) -> None:
         messages = [{"role": "system", "content": "S" * 5000}]
@@ -439,6 +619,58 @@ class BridgeEndpointToolCallingTests(_LiveBridgeTestCase):
                 list(bridge.run_events(self.cfg, "opencode/deepseek-v4.1-flash-free", "hi"))
         self.assertEqual(ctx.exception.exit_code, 429)
         self.assertIn("Free usage limit reached", str(ctx.exception))
+
+    def test_compaction_logs_dropped_turns_and_sys_clipped_without_content(self) -> None:
+        self.cfg.tool_prompt_budget = 4_000
+        messages = [
+            {"role": "system", "content": "SECRET_SYS_TEXT " + ("S" * 5_000)},
+            {"role": "user", "content": "SECRET_OLD_TURN " + ("O" * 3_000)},
+            {"role": "user", "content": "SECRET_LATEST_TURN run uname"},
+        ]
+        buf = io.StringIO()
+        with mock.patch.object(bridge, "run_blocking", return_value={
+            "text": '{"content":"ok"}', "tokens": {}, "cost_usd": 0.0, "finish_reason": "stop",
+        }):
+            with redirect_stdout(buf):
+                status, _, _ = self._post({
+                    "model": "opencode/deepseek-v4.1-flash-free",
+                    "messages": messages,
+                    "tools": SAMPLE_TOOLS,
+                })
+        self.assertEqual(status, 200)
+        logged = buf.getvalue()
+        self.assertIn("dropped_turns=1", logged)
+        self.assertIn("sys_clipped=yes", logged)
+        self.assertIn("dropped_tools=0", logged)
+        self.assertNotIn("SECRET_SYS_TEXT", logged)
+        self.assertNotIn("SECRET_LATEST_TURN", logged)
+
+    def test_compaction_logs_dropped_tools_when_tier3_drops_tools(self) -> None:
+        self.cfg.tool_prompt_budget = 4_000
+        many_tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": f"extra_tool_{i:03d}",
+                    "description": "tool",
+                    "parameters": {"type": "object", "properties": {"x": {"type": "string"}}, "required": ["x"]},
+                },
+            }
+            for i in range(120)
+        ]
+        buf = io.StringIO()
+        with mock.patch.object(bridge, "run_blocking", return_value={
+            "text": '{"content":"ok"}', "tokens": {}, "cost_usd": 0.0, "finish_reason": "stop",
+        }):
+            with redirect_stdout(buf):
+                status, _, _ = self._post({
+                    "model": "opencode/deepseek-v4.1-flash-free",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "tools": many_tools,
+                })
+        self.assertEqual(status, 200)
+        logged = buf.getvalue()
+        self.assertRegex(logged, r"dropped_tools=[1-9]\d*")
 
 
 if __name__ == "__main__":
