@@ -3,7 +3,7 @@
 #
 # Build (context = this directory):
 #   docker build -t nod-opencode-bridge .
-FROM --platform=$BUILDPLATFORM alpine:3.22 AS fetch
+FROM --platform=$BUILDPLATFORM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS fetch
 ARG TARGETARCH
 # Pinned CLI release + per-arch SHA-256 so a rebuild is byte-for-byte reproducible.
 ARG OPENCODE_VERSION=v2.4.2
@@ -18,7 +18,7 @@ RUN apk add --no-cache curl \
  && mkdir -p /workspace
 
 # glibc + python3: the OpenCode binary is dynamically linked, the bridge is stdlib-only Python.
-FROM gcr.io/distroless/python3-debian12:nonroot
+FROM gcr.io/distroless/python3-debian12:nonroot@sha256:7d1042ce588ab97019fe95c24ffca7bc5a82ccdac572511d5e09bda4435c89c5
 COPY --from=fetch /opencode /usr/local/bin/opencode
 COPY opencode_bridge.py /app/opencode_bridge.py
 # Tool policy: read-only tools confined to the empty workspace; bash/edit/write/patch/web/task denied.
@@ -39,7 +39,7 @@ WORKDIR /home/nonroot
 USER nonroot:nonroot
 EXPOSE 18387
 ENTRYPOINT ["/usr/bin/python3", "/app/opencode_bridge.py"]
-# 0.0.0.0 because the nod server and Hermes reach the bridge over the Compose network.
+# 0.0.0.0 because the nod server reaches the bridge over the Compose network.
 # --free-only: a paid model is refused even if one is ever added to the CLI's account.
 CMD ["--host", "0.0.0.0", "--port", "18387", "--model", "opencode/deepseek-v4.1-flash-free", "--free-only", \
      "--cwd", "/home/nonroot/workspace", "--max-images", "0", "--max-concurrency", "2", "--timeout", "180"]
