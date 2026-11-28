@@ -320,28 +320,30 @@ class ToolPromptAndParsingTests(unittest.TestCase):
                     "content": f"STEP_{s:03d}_OUTPUT " + ("O" * 6_000),
                 })
 
-            prompt, stats = bridge.build_tool_prompt_with_stats(messages, eighteen_tools, budget=120_000)
-            self.assertLessEqual(len(prompt), 120_000)
-            self.assertGreater(stats["dropped_turns"], 0)
-            self.assertEqual(stats["last_roles"], ["tool", "assistant", "tool"])
-            # Pinned user turn MUST survive intact even after 25 or 40 tool steps!
-            self.assertIn("PINNED_USER_TASK_echo_nodexec_42", prompt)
-            # Newest tool result MUST survive too!
-            self.assertIn(f"STEP_{steps - 1:03d}_OUTPUT", prompt)
-            # Chronological order: pinned user turn -> omission note -> newest tool result.
-            expected_note = json.dumps(
-                {"role": "note", "content": f"[{stats['dropped_turns']} earlier turns omitted]"},
-                separators=(",", ":"),
-            )
-            self.assertIn(expected_note, prompt)
-            self.assertLess(
-                prompt.index("PINNED_USER_TASK_echo_nodexec_42"),
-                prompt.index(expected_note),
-            )
-            self.assertLess(
-                prompt.index(expected_note),
-                prompt.index(f"STEP_{steps - 1:03d}_OUTPUT"),
-            )
+            for budget in (120_000, 36_000, 24_000):
+                with self.subTest(steps=steps, budget=budget):
+                    prompt, stats = bridge.build_tool_prompt_with_stats(messages, eighteen_tools, budget=budget)
+                    self.assertLessEqual(len(prompt), budget)
+                    self.assertGreater(stats["dropped_turns"], 0)
+                    self.assertEqual(stats["last_roles"], ["tool", "assistant", "tool"])
+                    # Pinned user turn MUST survive intact even after 25 or 40 tool steps!
+                    self.assertIn("PINNED_USER_TASK_echo_nodexec_42", prompt)
+                    # Newest tool result MUST survive too!
+                    self.assertIn(f"STEP_{steps - 1:03d}_OUTPUT", prompt)
+                    # Chronological order: pinned user turn -> omission note -> newest tool result.
+                    expected_note = json.dumps(
+                        {"role": "note", "content": f"[{stats['dropped_turns']} earlier turns omitted]"},
+                        separators=(",", ":"),
+                    )
+                    self.assertIn(expected_note, prompt)
+                    self.assertLess(
+                        prompt.index("PINNED_USER_TASK_echo_nodexec_42"),
+                        prompt.index(expected_note),
+                    )
+                    self.assertLess(
+                        prompt.index(expected_note),
+                        prompt.index(f"STEP_{steps - 1:03d}_OUTPUT"),
+                    )
 
     def test_newest_turn_reserve_uses_full_remaining_before_middle_truncating(self) -> None:
         # 80k system + 60k newest user message at 120k budget: system clips so the 60k user turn stays WHOLE.

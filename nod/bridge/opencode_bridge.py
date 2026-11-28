@@ -563,9 +563,15 @@ def build_tool_prompt_with_stats(
     convo_open = "<conversation-turns>\n"
     convo_close = "\n</conversation-turns>"
     convo_overhead = len(convo_open) + len(convo_close) + 2
+    has_gap_possible = (
+        latest_user_idx is not None
+        and newest_idx is not None
+        and (newest_idx - latest_user_idx) > 1
+    )
+    omission_note_reserve = 64 if has_gap_possible else 0
 
     if latest_user_idx is not None and newest_idx is not None and latest_user_idx != newest_idx:
-        pinned_needed = latest_user_len + 1 + newest_turn_len + convo_overhead
+        pinned_needed = latest_user_len + 1 + newest_turn_len + omission_note_reserve + convo_overhead
     elif newest_idx is not None:
         pinned_needed = newest_turn_len + convo_overhead
     else:
@@ -619,18 +625,30 @@ def build_tool_prompt_with_stats(
 
     turn_budget = max(0, remaining - len(convo_open) - len(convo_close))
     kept_map: dict[int, str] = {}
+    suffix_turns_total = (
+        sum(len(rendered_turns[i]) for i in range(latest_user_idx, newest_idx + 1))
+        + (newest_idx - latest_user_idx)
+        if has_gap_possible and latest_user_idx is not None and newest_idx is not None
+        else 0
+    )
+    effective_note_reserve = (
+        omission_note_reserve
+        if (has_gap_possible and suffix_turns_total > turn_budget and turn_budget > omission_note_reserve + 130)
+        else 0
+    )
 
     # 1. Pin the latest user-role turn first so long tool loops never drop the task.
     if latest_user_idx is not None and turn_budget > 0:
         user_turn = rendered_turns[latest_user_idx]
         if latest_user_idx != newest_idx and newest_idx is not None:
-            # Leave room for the newest turn (e.g. latest tool result) if both together exceed budget.
+            # Leave room for the newest turn (e.g. latest tool result) and any omission note if they exceed budget.
             newest_turn = rendered_turns[newest_idx]
-            if len(user_turn) + 1 + len(newest_turn) <= turn_budget:
+            if len(user_turn) + 1 + len(newest_turn) + effective_note_reserve <= turn_budget:
                 kept_map[latest_user_idx] = user_turn
                 turn_budget -= len(user_turn)
             else:
-                user_cap = min(len(user_turn), max(turn_budget // 2, turn_budget - len(newest_turn) - 1))
+                avail_pair = max(0, turn_budget - effective_note_reserve - 1)
+                user_cap = min(len(user_turn), max(avail_pair // 2, avail_pair - len(newest_turn)))
                 kept_user = _truncate_middle(user_turn, user_cap)
                 kept_map[latest_user_idx] = kept_user
                 turn_budget = max(0, turn_budget - len(kept_user))
@@ -648,13 +666,15 @@ def build_tool_prompt_with_stats(
             continue
         turn = rendered_turns[idx]
         sep = 1 if kept_map else 0
-        if len(turn) + sep <= turn_budget:
+        extra_reserve = effective_note_reserve if idx == newest_idx else 0
+        if len(turn) + sep + extra_reserve <= turn_budget:
             kept_map[idx] = turn
             turn_budget -= len(turn) + sep
         else:
-            if idx == newest_idx and turn_budget - sep > 64:
-                kept_map[idx] = _truncate_middle(turn, turn_budget - sep)
-                turn_budget = 0
+            if idx == newest_idx and turn_budget - sep - extra_reserve > 64:
+                kept_newest = _truncate_middle(turn, turn_budget - sep - extra_reserve)
+                kept_map[idx] = kept_newest
+                turn_budget = max(0, turn_budget - len(kept_newest) - sep)
             break
 
     sorted_idxs = sorted(kept_map)
