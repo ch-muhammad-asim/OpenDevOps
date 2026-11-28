@@ -1,0 +1,88 @@
+# Extra services for the nod self-host stack — merged on top of nod's own compose file, which is
+# never edited. One command brings everything up (see scripts/deploy.sh):
+#
+#   docker compose -f nod/deployment/self-host/compose.yaml -f compose.override.yaml \
+#     --env-file nod/deployment/self-host/.env up -d --build --wait
+#
+#   traefik         : the only public entrypoint (80 -> 443 redirect, 443 TLS with Traefik's
+#                     built-in default self-signed certificate; Cloudflare proxy in SSL mode Full
+#                     provides the public HTTPS certificate).
+#   opencode-bridge : OpenAI-compatible /v1 on the Compose network only (no host port).
+#
+# nod's own Caddy (`https` profile) is NOT used: Traefik terminates TLS in front of nod.
+name: nod-server
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  traefik:
+    <<: *hardening
+    image: traefik:v3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
+    read_only: true
+    command:
+      # --- entrypoints: 80 redirects to 443, 443 is the only TLS entrypoint
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.web.http.redirections.entrypoint.permanent=true
+      - --entrypoints.websecure.address=:443
+      # --- routers and middlewares come from the rendered dynamic file (file provider)
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --providers.file.watch=true
+      - --log.level=INFO
+      - --accesslog=true
+      # --- dashboard disabled: no API, no insecure port, no public route
+      - --api=false
+      - --ping=true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    tmpfs:
+      - /tmp:size=16m
+    networks: [outbound]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  opencode-bridge:
+    <<: *hardening
+    build:
+      context: ./bridge
+    image: nod-opencode-bridge:${NOD_IMAGE_TAG:-local}
+    read_only: true
+    pids_limit: 256
+    mem_limit: ${NOD_BRIDGE_MEMORY:-1g}
+    # No `ports:` on purpose: reachable only from the Compose network.
+    environment:
+      OPENCODE_BRIDGE_API_KEY: ${OPENCODE_BRIDGE_API_KEY:?add OPENCODE_BRIDGE_API_KEY to .env}
+    # Writable, throwaway HOME and workspace on a read-only rootfs: every start is a fresh
+    # OpenCode client identity and an empty workspace.
+    tmpfs:
+      - /tmp:uid=65532,gid=65532,mode=1777,size=64m
+      - /home/nonroot:uid=65532,gid=65532,mode=700,size=256m
+      - /home/nonroot/workspace:uid=65532,gid=65532,mode=700,size=64m
+    networks: [outbound]
+    healthcheck:
+      # distroless: no curl, so probe the port with the image's own python
+      test: ["CMD", "/usr/bin/python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 18387), 2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s   # first start probes opencode --version and the free-model catalogue
+
+  # nod is reached only through Traefik: drop the loopback host port nod publishes by default.
+  server:
+    ports: !reset []
+    labels:
+      - traefik.enable=false
+    depends_on:
+      opencode-bridge:
+        condition: service_healthy
