@@ -15,7 +15,8 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 | 🗜️ **Quantization (`Q4_K_M`)** | 4-bit mixed-precision weight compression; shrinks a 32B FP16 model (~64 GB) down to ~18.5 GiB; chosen as the sweet spot between quality and size (below Q3 degrades noticeably); fits 32B models across 2× T4 while keeping most reasoning quality. |
 | ⚡ **`llama.cpp` / `llama-server`** | High-performance C++/CUDA LLM engine with an OpenAI-compatible HTTP server; serves `/v1/chat/completions`, `/v1/models`, `/health`, and `/metrics`; chosen over Ollama because it natively enforces `--api-key` auth and multi-GPU `--tensor-split`; fast CUDA inference with built-in authentication. |
 | 🧠 **Abliterated Models** | Models where the single refusal direction in weight space has been subtracted without full retraining; used for security research, creative writing, and studying alignment mechanics; chosen to understand how weight edits change behavior; **responsible-use note:** abliteration can hurt accuracy or increase hallucinations — use lawfully and verify outputs. |
-| 🤗 **Hugging Face** | Public open-weight model hub; hosts verified community GGUF builds (e.g., `mradermacher`, `bartowski`, `unsloth`); chosen for direct Python downloads via `huggingface_hub` without requiring a token for public repos; swapping models is a two-line variable change. |
+| 🧠 **Qwen3-32B-abliterated** | 32B Qwen3 build with the refusal direction removed, shipped as `Q4_K_M` GGUF by `mradermacher`; the agent-grade option for OpenCode sessions that need `bash`, `read`, and `edit`; chosen because its chat template is built for tool calling; one `MODEL` switch swaps it in at identical VRAM, so agent work runs against a model designed for tools. |
+| 🤗 **Hugging Face** | Public open-weight model hub; hosts verified community GGUF builds (e.g., `mradermacher`, `bartowski`, `unsloth`); chosen for direct Python downloads via `huggingface_hub` without requiring a token for public repos; swapping models is one `MODEL` setting in the download cell. |
 | 🚇 **Cloudflare Tunnel (Named vs. Quick)** | Outbound-only encrypted tunnel daemon (`cloudflared`); exposes `127.0.0.1:8080` from inside Kaggle with zero inbound ports (Docker cannot run inside Kaggle, so `cloudflared` runs as a binary); **named** tunnels chosen over **quick** tunnels (`trycloudflare.com`) because named tunnels keep a permanent hostname across sessions; configure your client once and reuse it every run. |
 | ☁️ **Cloudflare Proxy** | Orange-cloud DNS + global HTTPS edge in front of the tunnel; terminates public TLS with trusted certificates and absorbs junk traffic; chosen automatically with a proxied CNAME to `<tunnel-id>.cfargotunnel.com`; valid HTTPS with zero certificate management. |
 | 🔐 **API Key Auth** | Bearer token check enforced by `llama-server` (`LLAMA_API_KEY` / `--api-key`); blocks unauthorized callers with HTTP `401`; chosen because a public hostname alone is discoverable; stops outsiders from burning your weekly Kaggle GPU quota. |
@@ -33,6 +34,19 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 3. **`cloudflared`** runs in the background with `TUNNEL_TOKEN` passed via environment variable (never on the command line) and opens an outbound-only connection to Cloudflare's edge.
 4. **Cloudflare edge (`https://<your-hostname>`)** terminates public HTTPS and routes traffic over the named tunnel to `http://127.0.0.1:8080`.
 5. **OpenCode** (or any OpenAI-compatible client) sends requests to `https://<your-hostname>/v1` with the Bearer API key.
+
+---
+
+## 🔀 Choosing a Model
+
+Set `MODEL` at the top of the download cell to choose which GGUF the session serves.
+
+| Model | Best for | Tool calling | `Q4_K_M` size |
+|---|---|---:|---:|
+| DeepSeek R1 Distill 32B abliterated | reasoning, explanations | unreliable | 18.49 GiB |
+| Qwen3-32B abliterated | OpenCode agent work (`bash`, `read`, `edit`) | built for tool calling | 18.40 GiB |
+
+Both are 64-layer 32B models, so VRAM and the 16k `q8_0` KV cache are the same (~21 of 30 GiB).
 
 ---
 
@@ -78,7 +92,7 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 | `--parallel 1` | Allocates a single inference slot; this endpoint serves one personal client at a time; avoids dividing the 16k context window or duplicating KV memory across idle slots. |
 | `-b 2048 -ub 512` | Sets logical batch size to 2048 and micro-batch size to 512; balances prompt prefill parallelism against T4 compute-buffer VRAM; fast prompt ingestion without OOM spikes. |
 | `--threads <physical_cores>` | Pins CPU helper threads to the VM's physical core count (detected from `/proc/cpuinfo`); oversubscribing hyperthreads adds scheduling contention; steadier tokenization and request handling. |
-| `--jinja` | Enables GGUF Jinja chat templates and automatic DeepSeek-R1 `<think>` reasoning parsing; needed for OpenCode tool calling and `reasoning_content`; works out of the box with OpenCode streaming. |
+| `--jinja` | Enables GGUF Jinja chat templates and automatic parsing of the model's `<think>` reasoning; needed for OpenCode tool calling and `reasoning_content`; works out of the box with OpenCode streaming. |
 | `--metrics` | Exposes Prometheus counters and throughput gauges on `/metrics` (still protected by `LLAMA_API_KEY`); lets the 5-minute heartbeat report real `prompt`/`gen` tok/s; live visibility without extra tooling. |
 | `--no-webui` | Disables `llama-server`'s built-in static chat web UI; static UI assets bypass API-key auth by default; narrows the public attack surface to API routes only. |
 
@@ -181,9 +195,11 @@ export KAGGLE_LLM_API_KEY="$(cat "$HOME/.config/kaggle-llm/api-key")"
 opencode
 ```
 
-Select the **Kaggle llama.cpp → DeepSeek-R1-Distill-Qwen-32B-abliterated (Kaggle 2x T4)** model inside OpenCode.
+Select the **Kaggle llama.cpp** model inside OpenCode: `tool_call: false` tells OpenCode not to offer its tools to **DeepSeek-R1-Distill-Qwen-32B-abliterated (Kaggle 2x T4)**, while **Qwen3-32B-abliterated (Kaggle 2x T4)** is set to `tool_call: true` and has much stronger tool calling — pick the Qwen3 model for agent tasks.
 
 > Note: OpenCode wraps every request (TUI and `opencode run`) in a long agent prompt (about 9k tokens). A 32B distilled model sometimes drifts off-topic there; for plain questions, call the endpoint directly (`scripts/test-endpoint.sh` or `curl`) for cleaner answers.
+
+> ⚠️ Tool calling with DeepSeek-R1-Distill is unreliable: in OpenCode it can write made-up command output (for example a fake `ls` listing) instead of asking OpenCode to run the tool. Use it for questions and reasoning, not for agent tasks that run commands or edit files — for those, serve `qwen3-32b` (`MODEL = "qwen3-32b"`) and select the **Qwen3-32B-abliterated** model.
 
 > 💡 If OpenCode runs as a background service (`opencode service ...`), that service does not see variables exported in your shell. Read the key from the file instead: set `"apiKey": "{file:~/.config/kaggle-llm/api-key}"` in your config, then run `opencode service restart`.
 
@@ -201,9 +217,11 @@ API_KEY_FILE="$HOME/.config/kaggle-llm/api-key" \
   ./scripts/test-endpoint.sh
 ```
 
+When the notebook serves Qwen3, pass its alias too: `MODEL_ID=qwen3-32b-abliterated bash scripts/test-endpoint.sh`.
+
 It verifies three things without ever printing your API key:
 1. A request **without** an API key to `/v1/chat/completions` is rejected with **HTTP `401`**.
-2. `GET /v1/models` with the Bearer key returns **HTTP `200`** and lists `deepseek-r1-32b-abliterated`.
+2. `GET /v1/models` with the Bearer key returns **HTTP `200`** and lists the served model alias (`deepseek-r1-32b-abliterated` or `qwen3-32b-abliterated`).
 3. `POST /v1/chat/completions` with the Bearer key returns an answer and prints completion token count + tokens/sec.
 
 ---
