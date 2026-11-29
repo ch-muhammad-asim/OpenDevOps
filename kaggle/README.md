@@ -61,10 +61,10 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 | Metric | Measured (first full run) | Notes |
 |---|---|---|
 | Cold start **without** cached build | ~41 min total (37.4 min compile + ~3 min download and load) | Compile is CPU-bound (4 vCPUs); run it once, then cache it |
-| Cold start **with** cached `llama-cpp-cuda-t4` dataset | ~3–4 min total (skip compile + ~3 min download and load) | Download is 18.49 GiB from Hugging Face via `hf_xet` |
+| Cold start **with** cached `llama-cpp-cuda-t4` dataset | ~3–4 min total (estimate: skip compile + the ~3 min download and load measured above) | Not timed separately yet; download is 18.49 GiB from Hugging Face via `hf_xet` |
 | Prompt processing speed (`prompt_per_second`) | ~56 tok/s on a short prompt | Short prompts understate it; long prompts batch better |
 | Token generation speed (`predicted_per_second`) | ~9–11 tok/s | Varies a little with prompt length and load |
-| VRAM used after load | ~10.6 GiB per T4 (~21.2 of 30 GiB) | Leaves headroom for the 16k `q8_0` KV cache |
+| VRAM used after load | ~10.6 GiB per T4 (~21.2 of 30 GiB) | Already includes the weights, the 16k `q8_0` KV cache and compute buffers; ~8.8 GiB stays free |
 
 ### Performance Tuning Flags (One Line Each)
 
@@ -183,7 +183,9 @@ opencode
 
 Select the **Kaggle llama.cpp → DeepSeek-R1-Distill-Qwen-32B-abliterated (Kaggle 2x T4)** model inside OpenCode.
 
-> Note: OpenCode wraps every request in a long agent prompt (about 9k tokens). A 32B distilled model sometimes drifts off-topic there; for plain questions, `opencode run` with a short prompt or `scripts/test-endpoint.sh` gives cleaner answers.
+> Note: OpenCode wraps every request (TUI and `opencode run`) in a long agent prompt (about 9k tokens). A 32B distilled model sometimes drifts off-topic there; for plain questions, call the endpoint directly (`scripts/test-endpoint.sh` or `curl`) for cleaner answers.
+
+> 💡 If OpenCode runs as a background service (`opencode service ...`), that service does not see variables exported in your shell. Read the key from the file instead: set `"apiKey": "{file:~/.config/kaggle-llm/api-key}"` in your config, then run `opencode service restart`.
 
 ---
 
@@ -243,7 +245,7 @@ It verifies three things without ever printing your API key:
 | `create-tunnel.sh` returns Cloudflare `403` / auth error | Token missing required scopes | Recreate token with `Account › Cloudflare Tunnel › Edit` and `Zone › DNS › Edit`. |
 | Slow build every run (about 35–40 min) | Cached binary dataset not attached | Save `/kaggle/working/llama-bin/` as private dataset `<your-kaggle-username>/llama-cpp-cuda-t4` and attach it. |
 | CMake error `Target "ggml-cuda" links to: CUDA::cuda_driver` | Newer Kaggle images (CUDA 13) ship an empty toolkit `stubs/` folder | Already handled: the build cell finds `libcuda` in `/usr/local/nvidia/lib64` (or `cuda-*/compat`) and passes `-DCUDA_cuda_driver_LIBRARY`. |
-| OpenCode says `Invalid API Key` while `test-endpoint.sh` passes | OpenCode's background service (`opencode serve --service`) was started before `KAGGLE_LLM_API_KEY` was exported, so it has no key | Restart the background service from a shell that has the variable, or run `opencode run --standalone ...` to use a private server. |
+| OpenCode says `Invalid API Key` while `test-endpoint.sh` passes | OpenCode's background service (`opencode serve --service`) does not see `KAGGLE_LLM_API_KEY` exported in your shell | Use `"apiKey": "{file:~/.config/kaggle-llm/api-key}"` in your OpenCode config and run `opencode service restart` (or use `opencode run --standalone ...`). |
 
 ---
 
