@@ -43,7 +43,7 @@
         <mxCell id="poolTitle" value="Combined GPU pool ~30 GiB total VRAM (2 separate Tesla T4s, 15 GiB each)" style="text;html=0;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#2E7D32;" vertex="1" parent="1">
           <mxGeometry x="770" y="528" width="600" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="poolLine" value="llama.cpp --split-mode layer --tensor-split 1,1 · PCIe (no NVLink)&#xa;~21-22 of 30 GiB used incl. KV cache (16k dense / 64k Coder)" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=default;" vertex="1" parent="1">
+        <mxCell id="poolLine" value="llama.cpp --split-mode layer --tensor-split 1,1 · PCIe (no NVLink)&#xa;est. ~21-25 of 30 GiB incl. KV cache (dense 32B: 1 slot x 16k / Coder: 2 slots x 64k)" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=default;" vertex="1" parent="1">
           <mxGeometry x="770" y="634" width="600" height="36" as="geometry" />
         </mxCell>
         <mxCell id="gpu0" value="GPU 0 · Tesla T4 15 GiB&#xa;~half the layers (proportion 1)&#xa;~10.6 GiB used (measured with DeepSeek R1)" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
