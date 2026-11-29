@@ -1,0 +1,28 @@
+# Local Kaggle metadata with your real username
+notebook/kernel-metadata.json
+kernel-metadata.json
+
+# Local secrets and generated credentials
+.env
+.env.*
+!.env.example
+secrets/
+*.token
+*.key
+api-key
+tunnel-token
+tunnel-id
+hostname
+opencode/opencode.json
+
+# Downloaded models, build artifacts, and Kaggle outputs
+output/
+llama-bin/
+models/
+*.gguf
+*.log
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

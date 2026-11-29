@@ -1,0 +1,121 @@
+<mxfile host="drawio" version="32.7.4">
+  <diagram id="kaggle-arch" name="Kaggle LLM architecture">
+    <mxGraphModel dx="1300" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1420" pageHeight="800" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Free 32B OpenAI-compatible API on Kaggle: request path and setup path" style="text;html=0;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="900" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="bPC" value="User PC" style="rounded=1;arcSize=4;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="80" width="260" height="640" as="geometry" />
+        </mxCell>
+        <mxCell id="bCF" value="Cloudflare" style="rounded=1;arcSize=4;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="360" y="80" width="280" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="bKG" value="Kaggle notebook (private, GPU T4 x2, internet on)" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="740" y="80" width="640" height="550" as="geometry" />
+        </mxCell>
+        <mxCell id="opencode" value="OpenCode&#xa;base URL https://&lt;your-hostname&gt;/v1&#xa;Bearer {env:KAGGLE_LLM_API_KEY}" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="kcli" value="Kaggle CLI&#xa;kaggle kernels push -p notebook" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="edge" value="Cloudflare edge&#xa;https://&lt;your-hostname&gt;&#xa;public TLS, proxied CNAME" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="380" y="150" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="tunnel" value="Named tunnel kaggle-llm&#xa;ingress -&gt; http://127.0.0.1:8080" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="380" y="280" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cfd" value="cloudflared&#xa;tunnel run (TUNNEL_TOKEN env)&#xa;outbound only" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="770" y="280" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="llama" value="llama-server (llama.cpp, CUDA sm_75)&#xa;127.0.0.1:8080&#xa;checks Bearer API key (401 if wrong)" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="280" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="model" value="DeepSeek-R1-Distill-Qwen-32B-abliterated&#xa;Q4_K_M GGUF (~18.5 GiB, /tmp/models)&#xa;alias deepseek-r1-32b-abliterated" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1085" y="420" width="260" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="gpu0" value="GPU 0&#xa;Tesla T4 ~15 GiB" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1085" y="550" width="120" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="gpu1" value="GPU 1&#xa;Tesla T4 ~15 GiB" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1225" y="550" width="120" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="noinbound" value="No inbound ports on Kaggle:&#xa;cloudflared dials out to Cloudflare,&#xa;requests ride back down that connection" style="shape=note;size=14;html=0;fillColor=#FFFDE7;strokeColor=#9E9D24;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="770" y="150" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="hf" value="Hugging Face&#xa;mradermacher/...-GGUF" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="740" y="720" width="180" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="gh" value="GitHub&#xa;ggml-org/llama.cpp, cloudflared" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="940" y="720" width="180" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets" value="Kaggle Secrets&#xa;LLM_API_KEY&#xa;LLM_TUNNEL_TOKEN" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="712" width="180" height="64" as="geometry" />
+        </mxCell>
+                <mxCell id="lgbox" value="" style="rounded=1;arcSize=6;html=0;fillColor=none;strokeColor=#9E9E9E;" vertex="1" parent="1">
+          <mxGeometry x="360" y="410" width="280" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="Legend" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=default;" vertex="1" parent="1">
+          <mxGeometry x="372" y="418" width="260" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="━━▶  Request path, hops 1-5 (animated)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#1E88E5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="372" y="441" width="260" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="◀━━  Response returns the same way, 5 → 1" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#1E88E5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="372" y="464" width="260" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="╍╍▶  Setup path (orange, animated)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#F57C00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="372" y="487" width="260" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="■  GPUs: layers split 1,1 (-ngl 99)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#43A047;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="372" y="510" width="260" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="1 HTTPS +&#xa;Bearer API key" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;verticalAlign=bottom;labelBackgroundColor=default;" edge="1" parent="1" source="opencode" target="edge">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="2 into named tunnel" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;" edge="1" parent="1" source="edge" target="tunnel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="3 QUIC / HTTP2&#xa;conn dialed out&#xa;from Kaggle" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=default;" edge="1" parent="1" source="tunnel" target="cfd">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="4 HTTP&#xa;127.0.0.1:8080" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=default;" edge="1" parent="1" source="cfd" target="llama">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="5 inference" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;" edge="1" parent="1" source="llama" target="model">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=2;endArrow=block;endFill=1;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="model" target="gpu0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=2;endArrow=block;endFill=1;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="model" target="gpu1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="GGUF download" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.141;entryY=1;labelBackgroundColor=default;" edge="1" parent="1" source="hf" target="bKG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="llama.cpp source&#xa;+ cloudflared binary" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.453;entryY=1;labelBackgroundColor=default;" edge="1" parent="1" source="gh" target="bKG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="secrets as env vars" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.766;entryY=1;labelBackgroundColor=default;" edge="1" parent="1" source="secrets" target="bKG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="kernels push (deploy notebook)" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.95;labelBackgroundColor=default;" edge="1" parent="1" source="kcli" target="bKG">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="690" y="670" />
+              <mxPoint x="690" y="602" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
