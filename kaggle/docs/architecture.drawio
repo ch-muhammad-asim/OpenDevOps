@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="Free 32B OpenAI-compatible API on Kaggle: request path and setup path" style="text;html=0;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="title" value="Free 30-32B OpenAI-compatible API on Kaggle: request path and setup path" style="text;html=0;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="900" height="36" as="geometry" />
         </mxCell>
         <mxCell id="bPC" value="User PC" style="rounded=1;arcSize=4;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
@@ -34,17 +34,17 @@
         <mxCell id="llama" value="llama-server (llama.cpp, CUDA sm_75)&#xa;127.0.0.1:8080&#xa;checks Bearer API key (401 if wrong)" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1100" y="280" width="240" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="model" value="DeepSeek-R1-Distill-Qwen-32B-abliterated or Qwen3-32B-abliterated (MODEL setting)&#xa;Q4_K_M GGUF (~18.4-18.5 GiB, /tmp/models)&#xa;alias = selected model" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
-          <mxGeometry x="850" y="420" width="520" height="70" as="geometry" />
+        <mxCell id="model" value="MODEL setting: DeepSeek-R1-Distill-Qwen-32B / Qwen3-32B /&#xa;Qwen3-Coder-30B-A3B (MoE) - all abliterated&#xa;Q4_K_M GGUF (17.3-18.5 GiB, /tmp/models)&#xa;alias = selected model" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="850" y="414" width="520" height="84" as="geometry" />
         </mxCell>
         <mxCell id="pool" value="" style="rounded=1;arcSize=5;html=0;fillColor=none;strokeColor=#43A047;strokeWidth=2;dashed=0;" vertex="1" parent="1">
-          <mxGeometry x="760" y="520" width="620" height="155" as="geometry" />
+          <mxGeometry x="760" y="520" width="620" height="165" as="geometry" />
         </mxCell>
         <mxCell id="poolTitle" value="Combined GPU pool ~30 GiB total VRAM (2 separate Tesla T4s, 15 GiB each)" style="text;html=0;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#2E7D32;" vertex="1" parent="1">
           <mxGeometry x="770" y="528" width="600" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="poolLine" value="llama.cpp --split-mode layer --tensor-split 1,1 · PCIe (no NVLink) · ~21 of 30 GiB used incl. 16k KV cache" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=default;" vertex="1" parent="1">
-          <mxGeometry x="770" y="638" width="600" height="22" as="geometry" />
+        <mxCell id="poolLine" value="llama.cpp --split-mode layer --tensor-split 1,1 · PCIe (no NVLink)&#xa;~21-22 of 30 GiB used incl. KV cache (16k dense / 64k Coder)" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=default;" vertex="1" parent="1">
+          <mxGeometry x="770" y="634" width="600" height="36" as="geometry" />
         </mxCell>
         <mxCell id="gpu0" value="GPU 0 · Tesla T4 15 GiB&#xa;~half the layers (proportion 1)&#xa;~10.6 GiB used (measured with DeepSeek R1)" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="810" y="560" width="260" height="64" as="geometry" />
@@ -104,7 +104,7 @@
         <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=2;endArrow=block;endFill=1;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="model" target="gpu0">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="790" y="455" />
+              <mxPoint x="790" y="456" />
               <mxPoint x="790" y="592" />
             </Array>
           </mxGeometry>
@@ -112,7 +112,7 @@
         <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="model" target="gpu1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1395" y="455" />
+              <mxPoint x="1395" y="456" />
               <mxPoint x="1395" y="592" />
             </Array>
           </mxGeometry>
