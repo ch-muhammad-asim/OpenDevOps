@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "kaggle-llm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kaggle llama.cpp",
+      "options": {
+        "baseURL": "https://<your-hostname>/v1",
+        "apiKey": "{env:KAGGLE_LLM_API_KEY}"
+      },
+      "models": {
+        "deepseek-r1-32b-abliterated": {
+          "name": "DeepSeek-R1-Distill-Qwen-32B-abliterated (Kaggle 2x T4)",
+          "reasoning": true,
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}

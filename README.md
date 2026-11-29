@@ -35,7 +35,7 @@ OpenDevOps is a collection of **reproducible engineering examples**, not a singl
 | **Kubernetes, tracing, and observability** | [Hermes + Grafana Tempo on GKE](./hermes-grafana-tempo/) |
 | **AI agent operations** | [Herdr + Hermes integration](./herdr/) · [Docker Agent](./docker-agent/) |
 | **Cloud infrastructure as code** | [AWS infrastructure](./aws/) · [GCP examples](./gcp/) · [Vertex AI](./vertex-ai/) |
-| **Other agent and model integrations** | [OpenCode](./opencode/) · [nod self-host](./nod/) · [pi agents](./pi-agents/) · [Bedrock](./aws-bedrock/) |
+| **Other agent and model integrations** | [OpenCode](./opencode/) · [nod self-host](./nod/) · [Kaggle LLM tunnel](./kaggle/) · [pi agents](./pi-agents/) · [Bedrock](./aws-bedrock/) |
 
 **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, issue reporting, and pull requests.
 **Security:** Please follow [SECURITY.md](SECURITY.md) when reporting vulnerabilities; do not disclose credentials or exploits in public issues.
