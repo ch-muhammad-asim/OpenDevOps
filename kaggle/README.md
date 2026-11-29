@@ -63,7 +63,7 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 | Cold start **without** cached build | ~41 min total (37.4 min compile + ~3 min download and load) | Compile is CPU-bound (4 vCPUs); run it once, then cache it |
 | Cold start **with** cached `llama-cpp-cuda-t4` dataset | ~3–4 min total (skip compile + ~3 min download and load) | Download is 18.49 GiB from Hugging Face via `hf_xet` |
 | Prompt processing speed (`prompt_per_second`) | ~56 tok/s on a short prompt | Short prompts understate it; long prompts batch better |
-| Token generation speed (`predicted_per_second`) | ~11 tok/s | Steady across the endpoint test and OpenCode |
+| Token generation speed (`predicted_per_second`) | ~9–11 tok/s | Varies a little with prompt length and load |
 | VRAM used after load | ~10.6 GiB per T4 (~21.2 of 30 GiB) | Leaves headroom for the 16k `q8_0` KV cache |
 
 ### Performance Tuning Flags (One Line Each)
@@ -182,6 +182,8 @@ opencode
 ```
 
 Select the **Kaggle llama.cpp → DeepSeek-R1-Distill-Qwen-32B-abliterated (Kaggle 2x T4)** model inside OpenCode.
+
+> Note: OpenCode wraps every request in a long agent prompt (about 9k tokens). A 32B distilled model sometimes drifts off-topic there; for plain questions, `opencode run` with a short prompt or `scripts/test-endpoint.sh` gives cleaner answers.
 
 ---
 
