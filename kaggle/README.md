@@ -58,12 +58,13 @@ A hands-on, student-friendly guide to running **DeepSeek-R1-Distill-Qwen-32B-abl
 
 ### Expected Startup & Throughput (2× Tesla T4, 32B `Q4_K_M`, 16k `q8_0` KV)
 
-| Metric | Expected Range | Notes |
+| Metric | Measured (first full run) | Notes |
 |---|---|---|
-| Cold start **without** cached build | ~28–35 min total (~25–30 min compile + ~1–3 min download + ~1 min load) | Estimate — update after the first run |
-| Cold start **with** cached `llama-cpp-cuda-t4` dataset | ~2–4 min total (skip compile + ~1–3 min download + ~1 min load) | Estimate — update after the first run |
-| Prompt processing speed (`prompt_per_second`) | ~150–350 tok/s | Estimate — update after the first run |
-| Token generation speed (`predicted_per_second`) | ~8–15 tok/s | Estimate — update after the first run |
+| Cold start **without** cached build | ~41 min total (37.4 min compile + ~3 min download and load) | Compile is CPU-bound (4 vCPUs); run it once, then cache it |
+| Cold start **with** cached `llama-cpp-cuda-t4` dataset | ~3–4 min total (skip compile + ~3 min download and load) | Download is 18.49 GiB from Hugging Face via `hf_xet` |
+| Prompt processing speed (`prompt_per_second`) | ~56 tok/s on a short prompt | Short prompts understate it; long prompts batch better |
+| Token generation speed (`predicted_per_second`) | ~11 tok/s | Steady across the endpoint test and OpenCode |
+| VRAM used after load | ~10.6 GiB per T4 (~21.2 of 30 GiB) | Leaves headroom for the 16k `q8_0` KV cache |
 
 ### Performance Tuning Flags (One Line Each)
 
@@ -238,7 +239,9 @@ It verifies three things without ever printing your API key:
 | `test-endpoint.sh` gets HTTP `502` or `530` | Tunnel not connected yet or Kaggle session ended | Check Cell 6 (`Registered tunnel connection`) and Cell 7 heartbeat; verify ingress points to `http://127.0.0.1:8080`. |
 | `test-endpoint.sh` fails auth check (did not get `401`) | `LLAMA_API_KEY` not passed to `llama-server` | Re-run Cell 4 and confirm `LLM_API_KEY` is non-empty before opening the tunnel. |
 | `create-tunnel.sh` returns Cloudflare `403` / auth error | Token missing required scopes | Recreate token with `Account › Cloudflare Tunnel › Edit` and `Zone › DNS › Edit`. |
-| Slow build every run (about 25–30 min) | Cached binary dataset not attached | Save `/kaggle/working/llama-bin/` as private dataset `<your-kaggle-username>/llama-cpp-cuda-t4` and attach it. |
+| Slow build every run (about 35–40 min) | Cached binary dataset not attached | Save `/kaggle/working/llama-bin/` as private dataset `<your-kaggle-username>/llama-cpp-cuda-t4` and attach it. |
+| CMake error `Target "ggml-cuda" links to: CUDA::cuda_driver` | Newer Kaggle images (CUDA 13) ship an empty toolkit `stubs/` folder | Already handled: the build cell finds `libcuda` in `/usr/local/nvidia/lib64` (or `cuda-*/compat`) and passes `-DCUDA_cuda_driver_LIBRARY`. |
+| OpenCode says `Invalid API Key` while `test-endpoint.sh` passes | OpenCode's background service (`opencode serve --service`) was started before `KAGGLE_LLM_API_KEY` was exported, so it has no key | Restart the background service from a shell that has the variable, or run `opencode run --standalone ...` to use a private server. |
 
 ---
 
