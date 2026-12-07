@@ -27,8 +27,9 @@ change an architecture decision.
 | Sample apps | java-app, nestjs-app, python-app, go-app — all in `sample-apps` ns, PSS `restricted` |
 | Images | Artifact Registry `us-central1-docker.pkg.dev/…/sonarcube-apps/*` (the run used the earlier repository name; renamed to `sonarqube-apps` since), **digest-pinned** |
 
-Deployment verification: `scripts/verify.sh` → **13/13 PASS** (nodes, PostgreSQL, SonarQube `UP`,
-edition, 4/4 deployments, 4/4 `/health`).
+Deployment verification: `scripts/verify.sh` → **13/13 PASS**: GKE nodes Ready, PostgreSQL Running,
+SonarQube pod Ready, 4/4 app deployments available, 4/4 app `/health`, SonarQube system `UP`, and
+edition = `community`.
 
 Cost control: everything runs within an 8 vCPU quota (3 nodes = 6 vCPU). No LoadBalancer, no
 Ingress — SonarQube is reached over `kubectl port-forward` only, and the sample apps are `ClusterIP`.
@@ -145,7 +146,7 @@ exactly the per-project triage gap described in finding 2.
 
 **1. Free edition has no branch analysis — the workaround is per-branch projects.**
 Verified by the rejection of `sonar.branch.name`. `projectKey = <app>-<branch>` is the free route this POC
-uses, and it supports the feature → fix → merge flow. This POC ran 20 scans across 4 languages and 6 branches
+uses, and it supports the feature → fix → merge flow. This POC stored 19 analyses (plus 1 rejected native-branch attempt) across 4 languages and 6 branches
 on the free Community Build, with no licence required.
 
 **2. Per-branch projects are isolated — including your review decisions.**
@@ -166,6 +167,10 @@ Rule inventory on the live server, by language:
 | Python | 62 | 0 | 130 | 269 |
 | TypeScript | 69 | 0 | 103 | 381 |
 | **Go** | **0** | **0** | 7 | 30 |
+
+There are **0 security hotspot rules** on this server for these languages, so the gate's
+`security_hotspots_reviewed < 100` condition cannot fail here; it is kept so the gate stays correct on a
+server that does ship hotspot rules.
 
 A reachable command injection (`sh -c "echo " + user input`) and MD5 hashing in Go produced **no
 findings at all**. Go has 37 rules in total on the tested server (SonarQube Community Build 26.12.0.136340),
@@ -210,8 +215,10 @@ sonar-scanner \
   every new branch project, not just the mainline.
 - For Go, pair SonarQube with `gosec` / `Semgrep`; do not rely on Sonar for Go security.
 - For TypeScript, create a custom quality profile and activate the security rules you need — check each key
-  with `/api/rules/show` first: `typescript:S4721` exists but is **DEPRECATED**, `typescript:S2077` exists,
-  `typescript:S2076` does not exist (HTTP 404).
+  with `/api/rules/show` first: `typescript:S2077` exists, `typescript:S2076` does not exist (HTTP 404), and
+  `typescript:S4721` exists but is **DEPRECATED** and in no active profile. No rule fired on the injected
+  `exec('echo ' + filter)` code in this run, so cover it with another tool (e.g. Semgrep or an ESLint
+  security plugin) rather than expecting a Sonar rule.
 
 **Verdict (tested build: SonarQube Community Build 26.12.0.136340):** a multi-branch QA workflow on free
 Community Build is possible and was demonstrated here. It costs per-branch re-triage and, on this build, it
@@ -235,5 +242,5 @@ cd sonarqube
 Credentials land in `~/.config/sonarqube-poc/sonarqube.env` (mode `600`, git-ignored).
 
 > Node sizing note: across the runs, the node hosting SonarQube sat between ~76 % and ~86 % memory
-> (the SonarQube pod used ~2.8 GB of a 4.6 GB limit). Fine for this workload; for real repositories give
+> (the SonarQube pod used ~2.8 GB of its 4608 Mi (~4.5 GiB) limit). Fine for this workload; for real repositories give
 > SonarQube its own node pool or a larger machine.

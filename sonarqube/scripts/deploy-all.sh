@@ -5,7 +5,12 @@
 #   3. PostgreSQL + official SonarQube Helm chart (Community Build, free)
 #   4. Deploy 4 sample apps (pinned by image digest)
 #   5. Rotate default admin password & generate scanner token in ~/.config/sonarqube-poc/sonarqube.env
+# Usage: scripts/deploy-all.sh                      full idempotent deploy
+#        scripts/deploy-all.sh --check-credentials  read-only: validate the stored admin password and token
 set -euo pipefail
+
+CHECK_ONLY=0
+[[ "${1:-}" == "--check-credentials" ]] && CHECK_ONLY=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
@@ -23,6 +28,7 @@ LOCAL_PORT="${LOCAL_PORT:-9000}"
 mkdir -p "$CRED_DIR"
 chmod 700 "$CRED_DIR"
 
+if [[ $CHECK_ONLY -eq 0 ]]; then
 echo "==> 1/6 Ensuring GKE cluster & Artifact Registry..."
 PROJECT_ID="$PROJECT_ID" ZONE="$ZONE" REGION="$REGION" CLUSTER_NAME="$CLUSTER_NAME" AR_REPO="$AR_REPO" \
   "${ROOT}/infra/create-cluster.sh"
@@ -33,10 +39,7 @@ PROJECT_ID="$PROJECT_ID" REGION="$REGION" AR_REPO="$AR_REPO" TAG="$TAG" \
 
 echo "==> 3/6 Applying namespaces & NetworkPolicies..."
 kubectl apply -f "${ROOT}/k8s/namespaces.yaml"
-# NetworkPolicy ipBlocks default to the node subnet / pod range of infra/create-cluster.sh; override both
-# with NODE_CIDR / POD_CIDR when the cluster uses other ranges (gcloud container clusters describe ...).
-sed -e "s#10.128.0.0/20#${NODE_CIDR:-10.128.0.0/20}#g" -e "s#10.96.0.0/14#${POD_CIDR:-10.96.0.0/14}#g" \
-  "${ROOT}/k8s/network-policies.yaml" | kubectl apply -f -
+kubectl apply -f "${ROOT}/k8s/network-policies.yaml"
 
 echo "==> 4/6 Ensuring SonarQube Secrets & PostgreSQL..."
 if ! kubectl -n sonarqube get secret sonarqube-db-creds >/dev/null 2>&1; then
@@ -79,6 +82,7 @@ done
 for app in java-app nestjs-app python-app go-app; do
   kubectl -n sample-apps rollout status "deployment/${app}" --timeout=180s
 done
+fi # CHECK_ONLY
 
 echo "==> Initializing SonarQube admin credentials & scanner token..."
 PF_PID=""
@@ -87,41 +91,71 @@ cleanup() {
 }
 trap cleanup EXIT
 
+SONAR="http://127.0.0.1:${LOCAL_PORT}"
+CURL=(curl -sS --max-time 20)
+
 kubectl -n sonarqube port-forward svc/sonarqube-sonarqube "${LOCAL_PORT}:9000" >/dev/null 2>&1 &
 PF_PID=$!
 
-for _ in $(seq 1 30); do
-  if curl -fsS "http://127.0.0.1:${LOCAL_PORT}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+# Wait up to 5 minutes for SonarQube to report UP; fail instead of continuing with a dead API.
+STATUS_UP=0
+for _ in $(seq 1 60); do
+  if "${CURL[@]}" "${SONAR}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+    STATUS_UP=1
     break
   fi
-  sleep 2
+  sleep 5
 done
+if [[ $STATUS_UP -ne 1 ]]; then
+  echo "SonarQube did not report status UP on ${SONAR} within 5 minutes." >&2
+  exit 1
+fi
+
+# valid_login USER PASS -> 0 if SonarQube accepts the credentials (a token is passed as USER with empty PASS).
+valid_login() {
+  local out
+  out="$("${CURL[@]}" -u "$1:$2" "${SONAR}/api/authentication/validate")" || {
+    echo "Cannot reach ${SONAR}/api/authentication/validate" >&2; exit 1; }
+  grep -q '"valid":true' <<<"$out"
+}
 
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$ENV_FILE"
 fi
 ADMIN_PASSWORD="${SONAR_ADMIN_PASSWORD:-}"
-if [[ -z "$ADMIN_PASSWORD" ]]; then
-  ADMIN_PASSWORD="Sq!$(openssl rand -hex 10)Az9"
+SONAR_TOKEN="${SONAR_TOKEN:-}"
+
+if [[ $CHECK_ONLY -eq 1 ]]; then
+  rc=0
+  if [[ -n "$ADMIN_PASSWORD" ]] && valid_login admin "$ADMIN_PASSWORD"; then echo "Stored admin password: valid"
+  else echo "Stored admin password: INVALID or missing" >&2; rc=1; fi
+  if [[ -n "$SONAR_TOKEN" ]] && valid_login "$SONAR_TOKEN" ""; then echo "Stored scanner token: valid"
+  else echo "Stored scanner token: INVALID or missing (a full deploy regenerates it)" >&2; rc=1; fi
+  exit "$rc"
 fi
 
-if curl -fsS -u "admin:admin" "http://127.0.0.1:${LOCAL_PORT}/api/authentication/validate" | grep -q '"valid":true'; then
-  curl -fsS -u "admin:admin" -X POST \
-    "http://127.0.0.1:${LOCAL_PORT}/api/users/change_password" \
+if valid_login admin admin; then
+  # Fresh install: rotate the default password (keep a stored one if present, else generate).
+  [[ -n "$ADMIN_PASSWORD" ]] || ADMIN_PASSWORD="Sq!$(openssl rand -hex 10)Az9"
+  "${CURL[@]}" -f -u "admin:admin" -X POST "${SONAR}/api/users/change_password" \
     --data-urlencode "login=admin" \
     --data-urlencode "previousPassword=admin" \
     --data-urlencode "password=${ADMIN_PASSWORD}" >/dev/null
   echo "Default admin password rotated."
+elif [[ -z "$ADMIN_PASSWORD" ]] || ! valid_login admin "$ADMIN_PASSWORD"; then
+  echo "The admin password in ${ENV_FILE} is missing or rejected by SonarQube, and the default one is disabled." >&2
+  echo "Reset it in SonarQube (or restore the env file) and re-run; not overwriting the credentials file." >&2
+  exit 1
 fi
 
-SONAR_TOKEN="${SONAR_TOKEN:-}"
-if [[ -z "$SONAR_TOKEN" ]]; then
-  curl -fsS -u "admin:${ADMIN_PASSWORD}" -X POST \
-    "http://127.0.0.1:${LOCAL_PORT}/api/user_tokens/revoke" \
+if [[ -n "$SONAR_TOKEN" ]] && valid_login "$SONAR_TOKEN" ""; then
+  echo "Stored scanner token is valid; reusing it."
+else
+  echo "Scanner token missing or invalid; generating a new one."
+  "${CURL[@]}" -u "admin:${ADMIN_PASSWORD}" -X POST "${SONAR}/api/user_tokens/revoke" \
     --data-urlencode "name=sonarqube-poc-scanner" >/dev/null 2>&1 || true
-  SONAR_TOKEN=$(curl -fsS -u "admin:${ADMIN_PASSWORD}" -X POST \
-    "http://127.0.0.1:${LOCAL_PORT}/api/user_tokens/generate" \
+  SONAR_TOKEN=$("${CURL[@]}" -f -u "admin:${ADMIN_PASSWORD}" -X POST "${SONAR}/api/user_tokens/generate" \
     --data-urlencode "name=sonarqube-poc-scanner" \
     --data-urlencode "type=GLOBAL_ANALYSIS_TOKEN" | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
 fi
