@@ -32,7 +32,7 @@ OpenDevOps is a collection of **reproducible engineering examples**, not a singl
 |---|---|
 | **Hermes and Claude Code bridge** | [Cross-platform bridge](./claude-bridge-with-hermes/) · [GKE deployment](./kubernetes/) |
 | **Agent isolation and guardrails** | [NVIDIA OpenShell sandbox](./sandbox/) |
-| **Kubernetes, tracing, and observability** | [Hermes + Grafana Tempo on GKE](./hermes-grafana-tempo/) |
+| **Kubernetes, tracing, and observability** | [Hermes + Grafana Tempo on GKE](./hermes-grafana-tempo/) · [SonarQube Community Build POC](./sonarqube/) |
 | **AI agent operations** | [Herdr + Hermes integration](./herdr/) · [Docker Agent](./docker-agent/) |
 | **Cloud infrastructure as code** | [AWS infrastructure](./aws/) · [GCP examples](./gcp/) · [Vertex AI](./vertex-ai/) |
 | **Other agent and model integrations** | [OpenCode](./opencode/) · [nod self-host](./nod/) · [Kaggle LLM tunnel](./kaggle/) · [pi agents](./pi-agents/) · [Bedrock](./aws-bedrock/) |
