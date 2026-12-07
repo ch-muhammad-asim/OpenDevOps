@@ -1,0 +1,178 @@
+<mxfile host="drawio" version="32.7.4">
+  <diagram id="sonarqube-arch" name="SonarQube POC architecture">
+    <mxGraphModel dx="1500" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1130" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SonarQube Community Build POC on GKE: branch workflow, scan path and setup path" style="text;html=0;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="1000" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="bWF" value="Branch workflow (free route: one SonarQube project per branch)" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="1460" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="w1" value="① feature/* branch&#xa;cut from development" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w2" value="② scan&#xa;SonarScanner CLI" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="235" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w3" value="③ project key&#xa;&lt;app&gt;-&lt;branch&gt;" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="415" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w4" value="④ Quality Gate&#xa;POC-Strict-Overall&#xa;red / green" style="rounded=1;html=0;fillColor=#FFCDD2;gradientColor=#C8E6C9;gradientDirection=east;strokeColor=#757575;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="595" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w5" value="⑤ fix commit&#xa;on the branch" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="775" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w6" value="⑥ rescan&#xa;same project key" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="955" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w7" value="⑦ merge into&#xa;development" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1135" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="w8" value="⑧ project&#xa;&lt;app&gt;-development" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1315" y="120" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="w1" target="w2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="w2" target="w3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="w3" target="w4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f4" value="red" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=none;" edge="1" parent="1" source="w4" target="w5">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f5" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="w5" target="w6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f6" value="green" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=none;" edge="1" parent="1" source="w6" target="w7">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f7" value="" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="w7" target="w8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rejected" value="native branch analysis (-Dsonar.branch.name): Developer Edition only, rejected" style="rounded=1;html=0;dashed=1;fillColor=none;strokeColor=#9E9E9E;fontColor=light-dark(#757575,#C8C8C8);fontSize=11;fontStyle=8;" vertex="1" parent="1">
+          <mxGeometry x="230" y="200" width="500" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="bPC" value="Developer PC / CI" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="280" width="360" height="690" as="geometry" />
+        </mxCell>
+        <mxCell id="build" value="build-push-apps.sh&#xa;docker buildx, linux/amd64" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="325" width="320" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="scanner" value="SonarScanner (sonar-scanner-cli:11 image, CLI 7.3)&#xa;run in Docker&#xa;runs steps ② and ⑥" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="395" width="320" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="pf" value="kubectl port-forward svc/sonarqube-sonarqube&#xa;localhost:&lt;LOCAL_PORT&gt; (9000 default) -&gt; svc:9000" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="512" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="helm" value="helm install sonarqube/sonarqube&#xa;chart 2026.5.1008 · values-community.yaml" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="622" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="git" value="git branches&#xa;development, feature/*" style="rounded=1;html=0;fillColor=#F5F5F5;strokeColor=#9E9E9E;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="320" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="scripts" value="scripts/: deploy-all.sh · poc-branch-workflow.sh&#xa;triage-baseline.sh · verify.sh" style="rounded=1;html=0;fillColor=#F5F5F5;strokeColor=#9E9E9E;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="762" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="pgman" value="kubectl apply -f helm/postgres.yaml&#xa;PostgreSQL manifest" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="835" width="320" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="bGCP" value="GCP project &lt;project-id&gt;" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#757575;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="420" y="280" width="1060" height="690" as="geometry" />
+        </mxCell>
+        <mxCell id="ar" value="Artifact Registry: sonarqube-apps&#xa;4 images, digest-pinned" style="rounded=1;html=0;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="320" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="bGKE" value="GKE zonal cluster sonarqube-poc · 3 x e2-standard-2 · Dataplane V2 · COS" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#9E9E9E;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="440" y="420" width="1020" height="530" as="geometry" />
+        </mxCell>
+        <mxCell id="nsSQ" value="Namespace sonarqube" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#9E9E9E;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="460" y="465" width="480" height="465" as="geometry" />
+        </mxCell>
+        <mxCell id="sq" value="SonarQube Community Build 26.12&#xa;official Helm chart · edition=community&#xa;svc :9000 (ClusterIP)&#xa;Elasticsearch init-sysctl · 10 Gi PVC" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;verticalAlign=top;spacingTop=22;" vertex="1" parent="1">
+          <mxGeometry x="490" y="500" width="420" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="sqpol" value="NetworkPolicy sonarqube-allow-web-ingress:&#xa;:9000 only from this namespace + port-forward path" style="rounded=1;html=0;dashed=1;fillColor=none;strokeColor=#E53935;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="525" y="610" width="350" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="netpol" value="NetworkPolicy postgres-allow-sonarqube-only:&#xa;DB reachable only&#xa;from SonarQube (TCP 5432)" style="rounded=1;arcSize=4;html=0;fillColor=none;dashed=1;strokeColor=#E53935;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="480" y="715" width="440" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="pg" value="PostgreSQL 16 StatefulSet (postgres:16-alpine)&#xa;digest-pinned, non-root (uid 70)&#xa;10 Gi PVC · svc :5432" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="510" y="820" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="nsApps" value="Namespace sample-apps&#xa;PSS restricted · ClusterIP only&#xa;no Ingress / LoadBalancer" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#9E9E9E;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="970" y="465" width="470" height="465" as="geometry" />
+        </mxCell>
+        <mxCell id="appspol" value="NetworkPolicy boundary: default-deny ingress;&#xa;allowed: same namespace + node subnet 10.128.0.0/20&#xa;+ pod range 10.96.0.0/14 (probes / port-forward)&#xa;on :8080 / :3000 / :5000; egress DNS :53 + namespace" style="rounded=1;arcSize=4;html=0;fillColor=none;dashed=1;strokeColor=#E53935;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="985" y="545" width="440" height="370" as="geometry" />
+        </mxCell>
+        <mxCell id="java" value="java-app · Java 21 · :8080&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="640" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="nest" value="nestjs-app · NestJS · :3000&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1215" y="640" width="195" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="py" value="python-app · Flask · :5000&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="705" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="go" value="go-app · Go 1.23 · :8080&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1215" y="705" width="195" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="harden" value="all apps: caps dropped · seccomp RuntimeDefault&#xa;emptyDir /tmp where needed · digest-pinned images" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=#757575;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="775" width="410" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="HTTP :&lt;LOCAL_PORT&gt;" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scanner" target="pf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="tunnel to svc :9000" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.222;" edge="1" parent="1" source="pf" target="sq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="JDBC :5432" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=0.643;exitY=1;entryX=0.658;entryY=0;" edge="1" parent="1" source="sq" target="pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="u1" value="push images" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="build" target="ar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="u2" value="deploy (digest-pinned)" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=0.933;exitY=1;entryX=0.957;entryY=0;" edge="1" parent="1" source="ar" target="nsApps">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-80" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="u3" value="helm install" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.833;" edge="1" parent="1" source="helm" target="sq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="u4" value="apply manifest" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;dashed=1;strokeColor=#F57C00;strokeWidth=2;fontColor=#E65100;fontSize=11;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="pgman" target="pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lgbox" value="" style="rounded=1;arcSize=6;html=0;fillColor=none;strokeColor=#9E9E9E;" vertex="1" parent="1">
+          <mxGeometry x="20" y="990" width="460" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="lg0" value="Legend" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=default;" vertex="1" parent="1">
+          <mxGeometry x="32" y="996" width="440" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="━━▶  Scan / request flow, steps ①-⑧ (animated)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#1E88E5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="1018" width="440" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="╍╍▶  Setup flow (orange, animated)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#F57C00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="1040" width="440" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="┅┅  NetworkPolicy boundaries / notes (red dashed)" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=#E53935;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="1062" width="440" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="Greyed, struck-through: option not available in Community Build" style="text;html=0;align=left;verticalAlign=middle;fontSize=11;fontColor=light-dark(#757575,#C8C8C8);fontStyle=8;" vertex="1" parent="1">
+          <mxGeometry x="32" y="1084" width="440" height="22" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

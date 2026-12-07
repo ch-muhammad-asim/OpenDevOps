@@ -1,0 +1,14 @@
+.scannerwork/
+kubeconfig*
+*.log
+*.bak
+.env
+*.env
+secrets/
+node_modules/
+target/
+dist/
+__pycache__/
+*.pyc
+.venv/
+tmp/

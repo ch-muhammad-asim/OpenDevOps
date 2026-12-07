@@ -1,0 +1,65 @@
+# Official SonarSource Helm chart values for SonarQube Community Build (free).
+# Chart: sonarqube/sonarqube (https://SonarSource.github.io/helm-chart-sonarqube)
+
+community:
+  enabled: true
+  buildNumber: "26.12.0.136340"
+
+replicaCount: 1
+
+monitoringPasscodeSecretName: "sonarqube-monitoring"
+monitoringPasscodeSecretKey: "passcode"
+
+jdbcOverwrite:
+  enabled: true
+  jdbcUrl: "jdbc:postgresql://sonarqube-postgres.sonarqube.svc.cluster.local:5432/sonarqube"
+  jdbcUsername: "sonarqube"
+  jdbcSecretName: "sonarqube-db-creds"
+  jdbcSecretPasswordKey: "password"
+
+initSysctl:
+  enabled: true
+
+initFs:
+  enabled: true
+
+service:
+  type: ClusterIP
+  externalPort: 9000
+  internalPort: 9000
+
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 10Gi
+
+env:
+  - name: SONAR_WEB_JAVAOPTS
+    value: "-Xmx1G -Xms256m"
+  - name: SONAR_CE_JAVAOPTS
+    value: "-Xmx1536m -Xms256m"
+  - name: SONAR_SEARCH_JAVAOPTS
+    value: "-Xmx1G -Xms1G"
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2560Mi
+    ephemeral-storage: 1536Mi
+  limits:
+    cpu: 1500m
+    memory: 4608Mi
+    ephemeral-storage: 8Gi
+
+readinessProbe:
+  initialDelaySeconds: 60
+  periodSeconds: 15
+  failureThreshold: 12
+
+startupProbe:
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  failureThreshold: 36
+
+tests:
+  enabled: false
