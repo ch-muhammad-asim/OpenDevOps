@@ -13,9 +13,6 @@ MACHINE_TYPE="${MACHINE_TYPE:-e2-standard-2}"
 NUM_NODES="${NUM_NODES:-3}"
 DISK_TYPE="${DISK_TYPE:-pd-standard}"
 DISK_SIZE="${DISK_SIZE:-50}"
-# Pod range pinned (instead of GKE auto-allocation) so k8s/network-policies.yaml can name it exactly.
-# Nodes use the default VPC subnet of $REGION (us-central1 auto-mode: 10.128.0.0/20).
-POD_CIDR="${POD_CIDR:-10.96.0.0/14}"
 if [[ -z "${AUTHORIZED_NETWORKS:-}" ]]; then
   PUBLIC_IP="$(curl -fsS --max-time 10 https://ifconfig.me 2>/dev/null || true)"
   if [[ -z "$PUBLIC_IP" ]]; then
@@ -56,7 +53,6 @@ else
     --disk-size="$DISK_SIZE" \
     --image-type=COS_CONTAINERD \
     --enable-ip-alias \
-    --cluster-ipv4-cidr="$POD_CIDR" \
     --enable-dataplane-v2 \
     --workload-pool="${PROJECT_ID}.svc.id.goog" \
     --workload-metadata=GKE_METADATA \

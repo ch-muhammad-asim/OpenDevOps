@@ -12,7 +12,7 @@ Proof of Concept evaluating whether **free SonarQube Community Build** (deployed
 ("Developer Edition or above is required"). The free route is **one project per branch**
 (`projectKey = <app>-<branch>`), and this POC ran the full feature -> fail -> fix -> merge cycle with it.
 
-Verified on SonarQube **26.12.0.136340** (community), chart **2026.5.1008**, GKE **1.36.4**, 4 apps, 20 scans.
+Verified on SonarQube **26.12.0.136340** (community), chart **2026.5.1008**, GKE **1.36.4**, 4 apps, 19 analyses stored (+1 rejected native-branch attempt).
 
 | | |
 |---|---|
@@ -36,19 +36,20 @@ Full evidence, per-scan results and the language rule inventory: **[POC-RESULTS.
 | ⛵ **Helm** | Kubernetes package manager with versioned, values-driven releases; installs the official SonarSource chart that ships SonarQube plus its Elasticsearch search node; chosen over hand-written manifests because the chart encodes the required init containers and probes; reproducible, upgradable deployment. |
 | 🔍 **SonarQube Community Build** | Free static-analysis server (`edition=community`, version `26.12.0.136340`); the system under test — it stores projects, runs the Quality Gate and records issue reviews; chosen because the question was whether the free edition can carry a branch workflow; no licence or trial required. |
 | 🐘 **PostgreSQL 16** | Relational database backing SonarQube's project, issue and analysis metadata; the only stateful dependency of the server; chosen as an explicit StatefulSet on a PVC instead of the chart's bundled database; data survives pod restarts and the layout is inspectable. |
-| 🔬 **SonarScanner CLI (Docker)** | Official containerised scanner (`sonarsource/sonar-scanner-cli:11`) that uploads an analysis report; invoked once per branch/project key by `run_scan`; chosen over local installs so the Java/Maven/Python/Go toolchains stay reproducible; identical scan behaviour on any machine with Docker. |
+| 🔬 **SonarScanner CLI (Docker)** | Official containerised scanner (`sonarsource/sonar-scanner-cli:11`) that uploads an analysis report; invoked once per branch/project key by `run_scan`; chosen over local installs so the Java/Maven/Python/Go toolchains stay reproducible; the same scanner on any machine with Docker (note: `:11` is a floating major tag, so pin a digest for fully repeatable scans). |
 | ✅ **Quality Gates** | Per-project pass/fail policy evaluated after every analysis (`POC-Strict-Overall`, 3 overall-code conditions); decides whether a branch is green or red; chosen over manual issue browsing because it turns "is this branch safe?" into one API-checkable status; machine-enforceable merge signal. |
-| 🚧 **Kubernetes NetworkPolicies** | Pod-level L3/L4 allow-lists enforced by the dataplane; restrict PostgreSQL to SonarQube, default-deny `sample-apps` ingress, and open the web port only to the port-forward path; chosen over node firewalls because the threat model is pod-to-pod; least privilege without touching the VPC. |
+| 🚧 **Kubernetes NetworkPolicies** | Pod-level L3/L4 allow-lists enforced by the dataplane; restrict PostgreSQL to SonarQube, default-deny `sample-apps` ingress, and open the SonarQube web port only to pods in its own namespace (probes and `kubectl port-forward` still work without extra rules on Dataplane V2); chosen over node firewalls because the threat model is pod-to-pod; least privilege without touching the VPC. |
 | 🛡️ **Pod Security Standards (restricted)** | Built-in admission labels (`pod-security.kubernetes.io/enforce`); `sample-apps` enforces `restricted`, while `sonarqube` has no Pod Security enforcement label (privileged init container required: the chart's `init-sysctl` sets `vm.max_map_count` for Elasticsearch); chosen over a custom admission policy because it is one label per namespace; weak workloads are rejected at apply time. |
-| 🏗️ **Docker multi-stage builds** | Build stages that compile the app and a slim runtime stage that ships only the artefact; produce the four images (Maven -> JRE, npm build -> node, pip wheels, Go static binary); chosen to keep runtime images small and free of build toolchains; smaller pulls and less attack surface. |
-| ☕ **Java 21 + Maven** | LTS JVM and the standard build tool (`mvn test-compile` before each scan); the Java sample service plus the scanner's bytecode analysis input; chosen because SonarQube's Java analyser needs compiled classes; realistic Java coverage including SQLi and weak-hash rules. |
+| 🏗️ **Docker multi-stage builds** | Build stages that compile the app and a slim runtime stage that ships only the artefact; three of the four images (Java, NestJS, Go) use multi-stage builds (Maven -> JRE, npm build -> node, Go static binary); Python is a single stage; chosen to keep runtime images small and free of build toolchains; smaller pulls and less attack surface. |
+| ☕ **Java 21 + Maven** | LTS JVM and the standard build tool (`mvn test-compile` before each Java scan); the Java sample service plus the scanner's bytecode analysis input; chosen because SonarQube's Java analyser needs compiled classes; realistic Java coverage including SQLi and weak-hash rules. |
 | 🟢 **NestJS / TypeScript** | Node.js framework and typed superset compiled by `tsc`; the TypeScript sample service scanned by the TypeScript analyser; chosen as a representative modern Node backend; exercises the TypeScript rule set, including its rule-activation gaps. |
 | 🐍 **Python 3.12 / Flask** | Minimal WSGI web framework on the Python sample service; exercises the Python analyser (CSRF, weak hash, bind-to-all-interfaces rules); chosen for the smallest possible service that still triggers real security rules; fast scans with clear rule mapping. |
 | 🐹 **Go 1.23 (`net/http`)** | Compiled, statically linked standard-library HTTP service; the Go sample service with MD5 and shell-injection flaws; chosen to test whether Go security rules exist at all; the measurement that produced the 0-rule finding. |
-| 🔌 **`kubectl port-forward`** | Streams a local TCP port to a Service through the Kubernetes API server; the only access path to the SonarQube UI/API and to the sample apps' `/health`; chosen over LoadBalancer/Ingress to keep the POC free and unexposed; no public IP, no certificate, no ingress controller. |
-| ☁️ **gcloud CLI** | Google Cloud command-line client; creates the cluster, Artifact Registry repository and pulls image digests for digest-pinned deploys; chosen because it is scriptable and idempotent; one command reproduces or tears down the whole environment. |
-| 🐚 **Bash** | POSIX shell with `set -euo pipefail` used by every script; orchestrates deploy, verify, scan and triage; chosen over a heavier tool because the POC is glue between CLIs; readable, dependency-free automation a student can follow line by line. |
-| 🌿 **Git** | Distributed version control; the workflow builds a throwaway repo with `development` and four `feature/*` branches and merges them; chosen because branch-per-project-key is exactly what the POC tests; reproducible branch history on every run without touching this repository. |
+| 🔌 **`kubectl port-forward`** | Streams a local TCP port to a Service through the Kubernetes API server; the only access path to the SonarQube UI/API and to the sample apps' `/health`; chosen over LoadBalancer/Ingress to avoid a load balancer, public IP and certificate; nothing is exposed outside the cluster. |
+| ☁️ **gcloud CLI** | Google Cloud command-line client; called by `infra/create-cluster.sh`, `deploy-all.sh` and `teardown.sh` to create/delete the cluster and Artifact Registry repository and to read image digests for digest-pinned deploys; chosen because it is scriptable; the scripts are idempotent, so one script reproduces or tears down the environment. |
+| ⎈ **kubectl** | Kubernetes CLI; applies manifests, waits for rollouts, opens port-forwards and backs `verify.sh`; chosen because it is the standard client and needs nothing in the cluster; every check a student runs is a plain `kubectl` command. |
+| 🐚 **Bash** | Bash 4+ (associative arrays, `set -euo pipefail`) used by every script; orchestrates deploy, verify, scan and triage; chosen over a heavier tool because the POC is glue between CLIs; readable automation a student can follow line by line, needing only the CLIs listed under Tools you need. |
+| 🌿 **Git** | Distributed version control; the workflow builds a throwaway repo with `development` and five `feature/*` branches (four security branches plus `feature/overwrite-pitfall`) and merges them; chosen because branch-per-project-key is exactly what the POC tests; reproducible branch history on every run without touching this repository. |
 | 🪪 **GKE Workload Identity** | Maps Kubernetes service accounts to Google service accounts (`--workload-pool`, `GKE_METADATA`); hides the node's metadata server from pods; chosen over node-wide service-account keys because pods need no Google credentials here; no static keys and no metadata-server credential leakage. |
 | 🧱 **Docker Buildx** | BuildKit-based `docker build` front end (`docker buildx build --platform linux/amd64`); builds the four app images; chosen so images built on any workstation run on amd64 GKE nodes; reproducible single-platform images with no provenance noise. |
 | 🔎 **Elasticsearch (embedded in SonarQube)** | Search engine bundled inside the SonarQube pod that indexes issues and components; powers the UI and API search; not chosen separately, it ships with SonarQube; it is why the chart needs the privileged `init-sysctl` (`vm.max_map_count`) and a 1 GB search heap. |
@@ -77,7 +78,7 @@ sonarqube/
 │   ├── python-app/              # Python 3.12 Flask microservice
 │   └── go-app/                  # Go 1.23 net/http microservice
 └── scripts/
-    ├── build-push-apps.sh       # Multi-stage build & push to GCP Artifact Registry
+    ├── build-push-apps.sh       # Build (multi-stage for Java/NestJS/Go) & push to GCP Artifact Registry
     ├── deploy-all.sh            # Full idempotent deploy (GKE + images + PostgreSQL + SonarQube + apps)
     ├── scan-app.sh              # Run SonarScanner via Docker against an app directory
     ├── triage-baseline.sh       # Accept the two known Python findings so the baseline gate is green
@@ -87,6 +88,13 @@ sonarqube/
 ```
 
 ---
+
+## 🧰 Tools you need
+
+- `gcloud` (authenticated, with a project that can create GKE and Artifact Registry)
+- `kubectl` and `helm` 3
+- `docker` with Buildx (builds and runs the scanner/Maven containers)
+- `bash` 4+, `curl`, `python3`, `git`, `openssl`
 
 ## 🚀 Quick Start
 
@@ -98,14 +106,11 @@ cd sonarqube
 ./scripts/poc-branch-workflow.sh  # runs triage-baseline.sh itself, so no manual step is needed
 ```
 
-> The live POC run predates this rename: if your cluster or Artifact Registry repository still uses another
-> name, override `CLUSTER_NAME` and `AR_REPO` before running the scripts. `infra/create-cluster.sh` derives
-> the master-authorised network from `ifconfig.me`; set `AUTHORIZED_NETWORKS=<cidr>` to skip that call.
-> NetworkPolicy CIDRs default to the us-central1 node subnet `10.128.0.0/20` and the pod range `10.96.0.0/14`
-> (`POD_CIDR` in `infra/create-cluster.sh`); for another region or cluster set `NODE_CIDR` and `POD_CIDR` before
-> `scripts/deploy-all.sh` (read them from `gcloud container clusters describe`).
-> The pod-range `ipBlock` rules rely on GKE Dataplane V2 semantics; on other CNIs a pod-CIDR `ipBlock` may admit
-> any pod, so review those rules before reusing the policies elsewhere.
+> The scripts default to `CLUSTER_NAME=sonarqube-poc` and `AR_REPO=sonarqube-apps`. The measured POC run used the
+> earlier names `sonarcube-poc` / `sonarcube-apps`; override `CLUSTER_NAME` and `AR_REPO` if your resources use
+> other names. `infra/create-cluster.sh` derives the master-authorised network from `ifconfig.me`; set
+> `AUTHORIZED_NETWORKS=<cidr>` to skip that call. `./scripts/deploy-all.sh --check-credentials` validates the
+> stored admin password and scanner token without changing anything.
 
 ### ✅ Prerequisites for a green run
 
@@ -139,7 +144,9 @@ Maven and validation errors are printed in full and abort the run with their exi
 - The `sonarqube` namespace is **not** `restricted`: the official chart's `init-sysctl` container is
   privileged because SonarQube's embedded Elasticsearch requires `vm.max_map_count` on the node, and the
   chart-managed containers need to write to their data volume. That is a property of the chart, not a
-  relaxation introduced here; everything else (PostgreSQL, NetworkPolicies) is tightened instead.
+  relaxation introduced here. NetworkPolicies restrict ingress to SonarQube and PostgreSQL, but egress is
+  restricted only for `sample-apps` (cluster DNS plus same-namespace peers); egress from the SonarQube and
+  PostgreSQL pods is **not** restricted in this POC.
 - PostgreSQL runs as uid 70 with no privilege escalation, all capabilities dropped and
   `seccompProfile: RuntimeDefault`, and is reachable only from the SonarQube pod.
 - The 4 sample-app images and the PostgreSQL image are pinned by digest; the SonarQube image is pinned by

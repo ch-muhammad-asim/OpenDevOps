@@ -23,15 +23,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if ! curl -fsS "${SONAR_URL}/api/system/status" >/dev/null 2>&1; then
+if ! curl --max-time 30 -fsS "${SONAR_URL}/api/system/status" >/dev/null 2>&1; then
   kubectl -n sonarqube port-forward svc/sonarqube-sonarqube "${LOCAL_PORT}:9000" >/dev/null 2>&1 &
   PF_PID=$!
-  for _ in $(seq 1 20); do
-    if curl -fsS "${SONAR_URL}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+  PF_UP=0
+  for _ in $(seq 1 30); do
+    if curl --max-time 5 -fsS "${SONAR_URL}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+      PF_UP=1
       break
     fi
     sleep 2
   done
+  if [[ $PF_UP -ne 1 ]]; then
+    echo "SonarQube is not UP through the port-forward on port ${LOCAL_PORT} after 60s; aborting." >&2
+    exit 1
+  fi
 fi
 
 die() { echo "triage-baseline: $*" >&2; exit 1; }
@@ -41,14 +47,14 @@ die() { echo "triage-baseline: $*" >&2; exit 1; }
 http_get() {
   local body code rc=0
   body="$(mktemp)"
-  code="$(curl -sS -o "$body" -w '%{http_code}' -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" "${SONAR_URL}$1")" || rc=$?
+  code="$(curl --max-time 30 -sS -o "$body" -w '%{http_code}' -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" "${SONAR_URL}$1")" || rc=$?
   if [[ $rc -ne 0 ]]; then rm -f "$body"; die "curl failed (exit ${rc}) for GET $1"; fi
   if [[ "$code" != "200" ]]; then rm -f "$body"; die "HTTP ${code} for GET $1"; fi
   cat "$body"; rm -f "$body"
 }
 api_post() {
   local rc=0
-  curl -fsS -o /dev/null -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" -X POST "${SONAR_URL}$1" || rc=$?
+  curl --max-time 30 -fsS -o /dev/null -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" -X POST "${SONAR_URL}$1" || rc=$?
   [[ $rc -eq 0 ]] || die "curl failed (exit ${rc}) for POST $1"
 }
 # json_eval EXPR <<<"$json" -> runs a python expression over the parsed JSON (variable d); aborts on parse errors.
@@ -62,7 +68,7 @@ json_eval() {
 # Only a 404 means "project does not exist yet". Any other status (401 auth, 5xx) or a curl failure
 # (connection refused, timeout) is a real failure and must not be swallowed.
 project_rc=0
-project_code="$(curl -sS -o /dev/null -w '%{http_code}' -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" \
+project_code="$(curl --max-time 30 -sS -o /dev/null -w '%{http_code}' -u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}" \
   "${SONAR_URL}/api/components/show?component=${PROJECT_KEY}")" || project_rc=$?
 [[ $project_rc -eq 0 ]] || die "cannot reach ${SONAR_URL} (curl exit ${project_rc}); check the port-forward."
 case "$project_code" in

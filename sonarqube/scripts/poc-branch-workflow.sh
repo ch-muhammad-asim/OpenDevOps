@@ -23,15 +23,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if ! curl -fsS "http://127.0.0.1:${LOCAL_PORT}/api/system/status" >/dev/null 2>&1; then
+if ! curl --max-time 30 -fsS "http://127.0.0.1:${LOCAL_PORT}/api/system/status" >/dev/null 2>&1; then
   kubectl -n sonarqube port-forward svc/sonarqube-sonarqube "${LOCAL_PORT}:9000" >/dev/null 2>&1 &
   PF_PID=$!
-  for _ in $(seq 1 20); do
-    if curl -fsS "http://127.0.0.1:${LOCAL_PORT}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+  PF_UP=0
+  for _ in $(seq 1 30); do
+    if curl --max-time 5 -fsS "http://127.0.0.1:${LOCAL_PORT}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+      PF_UP=1
       break
     fi
     sleep 2
   done
+  if [[ $PF_UP -ne 1 ]]; then
+    echo "SonarQube is not UP through the port-forward on port ${LOCAL_PORT} after 60s; aborting." >&2
+    exit 1
+  fi
 fi
 
 SONAR_URL="http://127.0.0.1:${LOCAL_PORT}"
@@ -46,22 +52,22 @@ ensure_strict_qg() {
   local qg_name="POC-Strict-Overall"
   local auth=(-u "${SONAR_ADMIN_USER}:${SONAR_ADMIN_PASSWORD}")
   local existing
-  existing=$(curl -fsS "${auth[@]}" "${SONAR_URL}/api/qualitygates/list" | \
+  existing=$(curl --max-time 30 -fsS "${auth[@]}" "${SONAR_URL}/api/qualitygates/list" | \
     python3 -c "import sys,json; g=[x for x in json.load(sys.stdin)['qualitygates'] if x['name']=='${qg_name}']; print(g[0]['name'] if g else '')")
   if [[ -z "$existing" ]]; then
-    curl -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/create" --data-urlencode "name=${qg_name}" >/dev/null
+    curl --max-time 30 -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/create" --data-urlencode "name=${qg_name}" >/dev/null
     echo "Created Quality Gate: ${qg_name}"
   fi
 
   local wanted="bugs:GT:0 vulnerabilities:GT:0 security_hotspots_reviewed:LT:100"
   local conditions id metric op error
-  conditions=$(curl -fsS "${auth[@]}" -G "${SONAR_URL}/api/qualitygates/show" --data-urlencode "name=${qg_name}" | \
+  conditions=$(curl --max-time 30 -fsS "${auth[@]}" -G "${SONAR_URL}/api/qualitygates/show" --data-urlencode "name=${qg_name}" | \
     python3 -c 'import sys,json; [print(c["id"], c["metric"], c["op"], c["error"]) for c in json.load(sys.stdin).get("conditions", [])]')
   # Drop every condition that is not one of the three wanted ones (inherited new_* conditions included).
   while read -r id metric op error; do
     [[ -z "${id:-}" ]] && continue
     if [[ " ${wanted} " != *" ${metric}:${op}:${error} "* ]]; then
-      curl -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/delete_condition" --data-urlencode "id=${id}" >/dev/null
+      curl --max-time 30 -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/delete_condition" --data-urlencode "id=${id}" >/dev/null
       echo "  removed gate condition ${metric} ${op} ${error}"
     fi
   done <<<"$conditions"
@@ -70,12 +76,12 @@ ensure_strict_qg() {
   for cond in $wanted; do
     IFS=: read -r metric op error <<<"$cond"
     if ! grep -qE "^[^ ]+ ${metric} ${op} ${error}\$" <<<"$conditions"; then
-      curl -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/create_condition" \
+      curl --max-time 30 -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/create_condition" \
         --data-urlencode "gateName=${qg_name}" --data-urlencode "metric=${metric}" \
         --data-urlencode "op=${op}" --data-urlencode "error=${error}" >/dev/null
     fi
   done
-  curl -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/set_as_default" --data-urlencode "name=${qg_name}" >/dev/null
+  curl --max-time 30 -fsS "${auth[@]}" -X POST "${SONAR_URL}/api/qualitygates/set_as_default" --data-urlencode "name=${qg_name}" >/dev/null
   echo "Default Quality Gate: ${qg_name} (bugs=0, vulnerabilities=0, security_hotspots_reviewed=100%; no new-code conditions)"
 }
 

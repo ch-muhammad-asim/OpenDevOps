@@ -32,6 +32,7 @@ spec:
       labels:
         app: sonarqube-postgres
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 70
         runAsNonRoot: true

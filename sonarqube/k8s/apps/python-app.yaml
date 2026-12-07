@@ -17,6 +17,7 @@ spec:
         app: python-app
         app.kubernetes.io/part-of: sonarqube-poc
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

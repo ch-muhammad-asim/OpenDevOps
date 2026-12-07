@@ -101,19 +101,19 @@
         <mxCell id="sq" value="SonarQube Community Build 26.12&#xa;official Helm chart · edition=community&#xa;svc :9000 (ClusterIP)&#xa;Elasticsearch init-sysctl · 10 Gi PVC" style="rounded=1;html=0;fillColor=#E3F2FD;strokeColor=#1E88E5;fontSize=11;verticalAlign=top;spacingTop=22;" vertex="1" parent="1">
           <mxGeometry x="490" y="500" width="420" height="180" as="geometry" />
         </mxCell>
-        <mxCell id="sqpol" value="NetworkPolicy sonarqube-allow-web-ingress:&#xa;:9000 only from this namespace + port-forward path" style="rounded=1;html=0;dashed=1;fillColor=none;strokeColor=#E53935;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="525" y="610" width="350" height="44" as="geometry" />
+        <mxCell id="sqpol" value="NetworkPolicy sonarqube-allow-web-ingress:&#xa;:9000 only from this namespace&#xa;(port-forward / probes not policy-matched)" style="rounded=1;html=0;dashed=1;fillColor=none;strokeColor=#E53935;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="525" y="606" width="350" height="58" as="geometry" />
         </mxCell>
         <mxCell id="netpol" value="NetworkPolicy postgres-allow-sonarqube-only:&#xa;DB reachable only&#xa;from SonarQube (TCP 5432)" style="rounded=1;arcSize=4;html=0;fillColor=none;dashed=1;strokeColor=#E53935;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="480" y="715" width="440" height="200" as="geometry" />
+          <mxGeometry x="480" y="715" width="440" height="203" as="geometry" />
         </mxCell>
-        <mxCell id="pg" value="PostgreSQL 16 StatefulSet (postgres:16-alpine)&#xa;digest-pinned, non-root (uid 70)&#xa;10 Gi PVC · svc :5432" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
-          <mxGeometry x="510" y="820" width="380" height="80" as="geometry" />
+        <mxCell id="pg" value="PostgreSQL 16 StatefulSet (postgres:16-alpine)&#xa;digest-pinned, non-root (uid 70)&#xa;automountServiceAccountToken: false&#xa;10 Gi PVC · svc :5432" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="510" y="812" width="380" height="94" as="geometry" />
         </mxCell>
         <mxCell id="nsApps" value="Namespace sample-apps&#xa;PSS restricted · ClusterIP only&#xa;no Ingress / LoadBalancer" style="rounded=1;arcSize=3;html=0;fillColor=none;strokeColor=#9E9E9E;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="970" y="465" width="470" height="465" as="geometry" />
         </mxCell>
-        <mxCell id="appspol" value="NetworkPolicy boundary: default-deny ingress;&#xa;allowed: same namespace + node subnet 10.128.0.0/20&#xa;+ pod range 10.96.0.0/14 (probes / port-forward)&#xa;on :8080 / :3000 / :5000; egress DNS :53 + namespace" style="rounded=1;arcSize=4;html=0;fillColor=none;dashed=1;strokeColor=#E53935;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="appspol" value="NetworkPolicy boundary: default-deny ingress;&#xa;allowed: same namespace only on :8080 / :3000 / :5000&#xa;(probes / port-forward need no rule on Dataplane V2);&#xa;egress DNS :53 + namespace" style="rounded=1;arcSize=4;html=0;fillColor=none;dashed=1;strokeColor=#E53935;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#C62828;fontSize=11;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="985" y="545" width="440" height="370" as="geometry" />
         </mxCell>
         <mxCell id="java" value="java-app · Java 21 · :8080&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
@@ -128,8 +128,8 @@
         <mxCell id="go" value="go-app · Go 1.23 · :8080&#xa;non-root · read-only root FS" style="rounded=1;html=0;fillColor=#E8F5E9;strokeColor=#43A047;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1215" y="705" width="195" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="harden" value="all apps: caps dropped · seccomp RuntimeDefault&#xa;emptyDir /tmp where needed · digest-pinned images" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=#757575;" vertex="1" parent="1">
-          <mxGeometry x="1000" y="775" width="410" height="36" as="geometry" />
+        <mxCell id="harden" value="all apps: caps dropped · seccomp RuntimeDefault&#xa;automountServiceAccountToken: false&#xa;emptyDir /tmp where needed · digest-pinned images" style="text;html=0;align=center;verticalAlign=middle;fontSize=11;fontColor=#757575;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="775" width="410" height="50" as="geometry" />
         </mxCell>
         <mxCell id="s1" value="HTTP :&lt;LOCAL_PORT&gt;" style="edgeStyle=orthogonalEdgeStyle;html=0;flowAnimation=1;strokeColor=#1E88E5;strokeWidth=3;fontColor=#1565C0;fontSize=11;fontStyle=1;endArrow=block;endFill=1;labelBackgroundColor=default;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scanner" target="pf">
           <mxGeometry relative="1" as="geometry" />

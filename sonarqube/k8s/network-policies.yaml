@@ -18,8 +18,9 @@ spec:
         - protocol: TCP
           port: 5432
 ---
-# The SonarQube web UI is only served to in-namespace clients and to the node/apiserver path used by
-# `kubectl port-forward` (that traffic reaches the pod from the node's address, inside the VPC range).
+# The SonarQube web UI is only served to in-namespace clients. No ipBlock is needed: on GKE Dataplane V2,
+# kubelet probes come from the pod's own node (always allowed) and `kubectl port-forward` enters the pod's
+# network namespace through the kubelet, so neither is matched by this policy.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -34,16 +35,6 @@ spec:
   ingress:
     - from:
         - podSelector: {}
-      ports:
-        - protocol: TCP
-          port: 9000
-    - from:
-        # Node subnet (kubelet probes, port-forward) and the cluster's pod range - not all of 10.0.0.0/8.
-        # Defaults match infra/create-cluster.sh; deploy-all.sh substitutes NODE_CIDR / POD_CIDR overrides.
-        - ipBlock:
-            cidr: 10.128.0.0/20
-        - ipBlock:
-            cidr: 10.96.0.0/14
       ports:
         - protocol: TCP
           port: 9000
@@ -71,8 +62,8 @@ spec:
     - to:
         - podSelector: {}
 ---
-# Default-deny ingress for the sample apps, then re-allow only what is needed: in-namespace peers and
-# the node/apiserver path used by `kubectl port-forward` for the four app ports.
+# Default-deny ingress for the sample apps, then re-allow only in-namespace pods on the three app ports
+# :8080 / :3000 / :5000. Kubelet probes and `kubectl port-forward` are not policy-matched on Dataplane V2.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -95,11 +86,6 @@ spec:
   ingress:
     - from:
         - podSelector: {}
-        # Node subnet (kubelet probes, port-forward) and pod range; see infra/create-cluster.sh.
-        - ipBlock:
-            cidr: 10.128.0.0/20
-        - ipBlock:
-            cidr: 10.96.0.0/14
       ports:
         - protocol: TCP
           port: 8080
